@@ -1,0 +1,54 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+eggs/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+
+# ===== Node.js / Frontend =====
+node_modules/
+frontend/dist/
+*.local
+
+# ===== IDE / Editor =====
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+
+# ===== OS =====
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ===== Environment =====
+.env
+.env.local
+.env.*.local
+*.log
+
+# ===== Data =====
+backend/data/
+backend/logs/
+chroma_db/
+
+# ===== Docker =====
+docker-compose.override.yml
+
+# ===== Test =====
+.coverage
+htmlcov/
+.pytest_cache/
+coverage.xml
