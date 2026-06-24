@@ -44,6 +44,9 @@ backend/data/
 backend/logs/
 chroma_db/
 
+# ===== 日报 =====
+日报/
+
 # ===== Docker =====
 docker-compose.override.yml
 
