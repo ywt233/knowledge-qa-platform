@@ -388,14 +388,14 @@ Office 文档 → Unstructured.io + python-docx/openpyxl
 
 ## 四、下一步计划
 
-- [ ] 详细架构设计（模块划分、接口定义、数据流设计）
-- [ ] 数据库表结构设计
-- [ ] API 接口设计
-- [ ] RAG 检索策略详细设计
-- [ ] 开发环境搭建指南
-- [ ] 迭代开发计划
+- [x] 详细架构设计（模块划分、接口定义、数据流设计） → [ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- [x] 数据库表结构设计 → [DATABASE.md](docs/DATABASE.md)
+- [x] API 接口设计 → [API.md](docs/API.md)
+- [x] RAG 检索策略详细设计 → [RAG_STRATEGY.md](docs/RAG_STRATEGY.md)
+- [x] 开发环境搭建指南 → [DEV_ENV.md](docs/DEV_ENV.md)
+- [x] 迭代开发计划 → [ITERATION_PLAN.md](docs/ITERATION_PLAN.md)
 
 ---
 
 > 📅 文档创建日期：2026-06-23
-> 📝 当前版本：v0.1 - 技术选型阶段
+> 📝 当前版本：v0.7 - 需求与设计阶段全部完成，可进入开发阶段
