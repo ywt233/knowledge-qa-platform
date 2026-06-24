@@ -1,6 +1,7 @@
 """
 应用配置管理
 """
+from pydantic import Field
 from pydantic_settings import BaseSettings
 from typing import List
 
@@ -21,7 +22,7 @@ class Settings(BaseSettings):
     DB_HOST: str = "127.0.0.1"
     DB_PORT: int = 3306
     DB_USER: str = "root"
-    DB_PASSWORD: str = ""
+    DB_PASSWORD: str = "root"
     DB_NAME: str = "knowledge_qa"
     DB_POOL_SIZE: int = 20
     DB_MAX_OVERFLOW: int = 10
@@ -53,7 +54,7 @@ class Settings(BaseSettings):
 
     # LLM 配置
     LLM_DEFAULT_MODEL: str = "deepseek-chat"          # DeepSeek-V3
-    LLM_DEFAULT_API_KEY: str = ""
+    LLM_DEFAULT_API_KEY: str = Field(default="", validation_alias="DEEP_SEEK_API_KEY")
     LLM_DEFAULT_BASE_URL: str = "https://api.deepseek.com"
 
     LLM_LOCAL_MODEL: str = "qwen3-235b"               # 千问私有部署
