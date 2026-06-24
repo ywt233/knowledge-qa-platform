@@ -10,7 +10,6 @@ from app.core.dependencies import require_auth
 from app.models.document import Document, DocStatus, DocumentChunk
 from app.models.knowledge_base import KBDocument
 from app.schemas.common import APIResponse
-from app.tasks.document import parse_document
 
 router = APIRouter()
 UPLOAD_DIR = Path("data/uploads")
@@ -38,7 +37,14 @@ async def upload(file: UploadFile = File(...), knowledge_base_id: int = Query(No
         db.add(KBDocument(kb_id=knowledge_base_id, document_id=doc.id))
     await db.commit()
 
-    parse_document.delay(document_id=doc.id, file_path=str(fp), file_type=ext)
+    try:
+        from app.tasks.document import parse_document
+        parse_document.delay(document_id=doc.id, file_path=str(fp), file_type=ext)
+    except Exception:
+        doc.status = DocStatus.FAILED
+        doc.error_message = "任务队列不可用，请检查 Redis 是否启动"
+        await db.commit()
+
     return APIResponse(code=201, data={"id": doc.id, "original_name": doc.original_name, "file_type": doc.file_type,
                                         "file_size": doc.file_size, "status": doc.status.value,
                                         "created_at": doc.created_at.isoformat()}, message="上传成功，后台解析中")

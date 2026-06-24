@@ -17,6 +17,7 @@ class AuthService:
             return None, None
         user.last_login = datetime.now(timezone.utc)
         await db.flush()
+        await db.refresh(user)
         token = create_access_token(
             subject=str(user.id),
             extra_claims={"username": user.username, "role": user.role},
