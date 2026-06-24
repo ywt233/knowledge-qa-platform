@@ -1,40 +1,48 @@
-"""
-向量数据库客户端
-"""
+"""向量数据库抽象 + ChromaDB 实现"""
 from abc import ABC, abstractmethod
+import chromadb
+from chromadb.config import Settings as ChromaSettings
 from app.core.config import settings
 
 
 class VectorDBClient(ABC):
-    """向量数据库抽象基类"""
-
     @abstractmethod
+    async def create_collection(self, name: str, dimension: int): pass
+    @abstractmethod
+    async def add_vectors(self, collection: str, ids: list[str], vectors: list[list[float]], metadatas: list[dict]): pass
+    @abstractmethod
+    async def search(self, collection: str, query_vector: list[float], top_k: int, filter_: dict = None) -> list[dict]: pass
+    @abstractmethod
+    async def delete_collection(self, name: str): pass
+
+
+class ChromaClient(VectorDBClient):
+    def __init__(self):
+        self.client = chromadb.PersistentClient(
+            path=settings.CHROMADB_PERSIST_DIR,
+            settings=ChromaSettings(anonymized_telemetry=False),
+        )
+
     async def create_collection(self, name: str, dimension: int):
-        pass
+        try: return self.client.create_collection(name=name)
+        except Exception: pass
 
-    @abstractmethod
     async def add_vectors(self, collection: str, ids: list[str], vectors: list[list[float]], metadatas: list[dict]):
-        pass
+        col = self.client.get_collection(collection)
+        col.add(ids=ids, embeddings=vectors, metadatas=metadatas)
 
-    @abstractmethod
     async def search(self, collection: str, query_vector: list[float], top_k: int, filter_: dict = None) -> list[dict]:
-        pass
+        col = self.client.get_collection(collection)
+        results = col.query(query_embeddings=[query_vector], n_results=top_k, where=filter_)
+        return [
+            {"id": results["ids"][0][i], "score": 1 - results["distances"][0][i],
+             "metadata": results["metadatas"][0][i] if results["metadatas"] else {}}
+            for i in range(len(results["ids"][0]))
+        ]
 
-    @abstractmethod
     async def delete_collection(self, name: str):
-        pass
+        try: self.client.delete_collection(name)
+        except Exception: pass
 
 
-def create_vector_db_client() -> VectorDBClient:
-    """工厂方法：根据配置创建向量库客户端"""
-    if settings.VECTOR_DB_TYPE == "chromadb":
-        from app.services.retrieval.chroma_client import ChromaClient
-        return ChromaClient()
-    elif settings.VECTOR_DB_TYPE == "milvus":
-        from app.services.retrieval.milvus_client import MilvusClient
-        return MilvusClient()
-    else:
-        raise ValueError(f"Unsupported vector DB type: {settings.VECTOR_DB_TYPE}")
-
-
-vector_db = create_vector_db_client()
+vector_db = ChromaClient()

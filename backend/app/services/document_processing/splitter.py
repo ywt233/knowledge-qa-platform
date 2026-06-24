@@ -1,44 +1,64 @@
-"""
-文档切片服务
-"""
+"""递归语义切片器"""
+import re
 from app.core.config import settings
 
 
 class ChunkSplitter:
-    """文档智能切片器"""
+    SEPARATORS = [
+        r"\n\n", r"\n", r"。", r"\.\s", r"；", r"！", r"？", r"，", r"\s",
+    ]
 
-    def __init__(
-        self,
-        chunk_size: int = settings.CHUNK_SIZE,
-        chunk_overlap: int = settings.CHUNK_OVERLAP,
-    ):
-        self.chunk_size = chunk_size
-        self.chunk_overlap = chunk_overlap
+    def __init__(self, chunk_size: int = settings.CHUNK_SIZE, chunk_overlap: int = settings.CHUNK_OVERLAP, min_size: int = 100):
+        self.chunk_size = chunk_size; self.chunk_overlap = chunk_overlap; self.min_size = min_size
 
     def split(self, paragraphs: list[dict]) -> list[dict]:
-        """
-        将解析后的段落切分为固定大小的 chunk
-        Returns: [{"content": "...", "metadata": {...}, "chunk_index": 0}, ...]
-        """
+        merged = self._merge(paragraphs)
         chunks = []
-        for para in paragraphs:
-            para_chunks = self._split_text(
-                para["content"],
-                para.get("metadata", {}),
-            )
-            chunks.extend(para_chunks)
-
-        # 重新编号
-        for i, chunk in enumerate(chunks):
-            chunk["chunk_index"] = i
-
+        for p in merged:
+            for c in self._recursive_split(p["content"], p.get("metadata", {}), 0):
+                chunks.append(c)
+        for i, c in enumerate(chunks): c["chunk_index"] = i
         return chunks
 
-    def _split_text(self, text: str, metadata: dict) -> list[dict]:
-        """文本切分"""
-        # TODO: 实现基于语义边界的智能切片
-        # 优先在段落/句子边界切分，使用 LangChain 的 RecursiveCharacterTextSplitter
-        pass
+    def _merge(self, paragraphs: list[dict]) -> list[dict]:
+        merged = []; buf = {"content": "", "metadata": {}}
+        for p in paragraphs:
+            if len(buf["content"]) + len(p["content"]) < self.chunk_size:
+                buf["content"] += ("\n" if buf["content"] else "") + p["content"]
+                if not buf["metadata"]: buf["metadata"] = p.get("metadata", {})
+            else:
+                if buf["content"]: merged.append(buf)
+                buf = {"content": p["content"], "metadata": p.get("metadata", {})}
+        if buf["content"]: merged.append(buf)
+        return merged
+
+    def _recursive_split(self, text: str, metadata: dict, sep_idx: int) -> list[dict]:
+        if len(text) <= self.chunk_size: return [{"content": text, "metadata": metadata.copy()}]
+        if sep_idx < len(self.SEPARATORS):
+            parts = re.split(f"({self.SEPARATORS[sep_idx]})", text)
+            if len(parts) > 1:
+                chunks = []; cur = ""
+                for part in parts:
+                    if len(cur) + len(part) <= self.chunk_size: cur += part
+                    else:
+                        if len(cur) >= self.min_size: chunks.append({"content": cur, "metadata": metadata.copy()}); cur = part
+                        else: cur += part
+                if cur: chunks.append({"content": cur, "metadata": metadata.copy()})
+                if self.chunk_overlap > 0:
+                    for i in range(len(chunks) - 1):
+                        chunks[i + 1]["content"] = chunks[i]["content"][-self.chunk_overlap:] + chunks[i + 1]["content"]
+                return chunks
+            return self._recursive_split(text, metadata, sep_idx + 1)
+        return self._force_split(text, metadata)
+
+    def _force_split(self, text: str, metadata: dict) -> list[dict]:
+        chunks = []; start = 0
+        while start < len(text):
+            end = min(start + self.chunk_size, len(text))
+            t = text[start:end]
+            if len(t) >= self.min_size: chunks.append({"content": t, "metadata": metadata.copy()})
+            start = end - self.chunk_overlap
+        return chunks
 
 
 splitter = ChunkSplitter()

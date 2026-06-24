@@ -1,24 +1,50 @@
-"""
-认证 API
-"""
-from fastapi import APIRouter
+"""认证 API"""
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from app.core.database import get_db
+from app.core.dependencies import require_auth
+from app.models.user import User
+from app.schemas.user import UserLogin, UserCreate, PasswordChange, UserResponse, TokenResponse
+from app.schemas.common import APIResponse
+from app.services.user.auth_service import auth_service
 
 router = APIRouter()
 
 
 @router.post("/login")
-async def login():
-    """用户登录"""
-    pass
+async def login(data: UserLogin, db: AsyncSession = Depends(get_db)):
+    user, token = await auth_service.authenticate(db, data.username, data.password)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
+    return APIResponse(data=TokenResponse(
+        access_token=token, expires_in=3600,
+        user=UserResponse.model_validate(user),
+    ).model_dump(), message="登录成功")
+
+
+@router.post("/register")
+async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
+    try:
+        user = await auth_service.register(db, data)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+    return APIResponse(code=201, data=UserResponse.model_validate(user).model_dump(), message="注册成功")
+
+
+@router.get("/me")
+async def get_me(user: dict = Depends(require_auth), db: AsyncSession = Depends(get_db)):
+    u = await db.get(User, int(user["user_id"]))
+    return APIResponse(data=UserResponse.model_validate(u).model_dump())
+
+
+@router.put("/password")
+async def change_password(data: PasswordChange, user: dict = Depends(require_auth), db: AsyncSession = Depends(get_db)):
+    if not await auth_service.change_password(db, int(user["user_id"]), data.old_password, data.new_password):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="原密码错误")
+    return APIResponse(message="密码修改成功")
 
 
 @router.post("/logout")
 async def logout():
-    """用户登出"""
-    pass
-
-
-@router.get("/me")
-async def get_current_user_info():
-    """获取当前用户信息"""
-    pass
+    return APIResponse(message="已登出")

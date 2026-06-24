@@ -1,24 +1,47 @@
-"""
-文档处理异步任务
-"""
-from app.tasks.celery_app import celery_app
+"""文档处理异步任务"""
+import asyncio
 from loguru import logger
+from app.tasks.celery_app import celery_app
+from app.core.config import settings
+from app.core.database import AsyncSessionLocal
+from app.services.document_processing.pipeline import document_pipeline
+from app.models.document import Document, DocStatus, DocumentChunk
 
 
-@celery_app.task(bind=True, name="parse_document")
-def parse_document(self, document_id: int):
-    """解析文档：加载 → 解析 → 切片 → 向量化 → 存储"""
-    logger.info(f"Starting document parsing: doc_id={document_id}")
+@celery_app.task(bind=True, name="parse_document", max_retries=2, default_retry_delay=60)
+def parse_document(self, document_id: int, file_path: str, file_type: str):
+    logger.info(f"[Task] doc_id={document_id}")
     try:
-        # TODO: 实现完整的文档处理流水线
-        # 1. 从 MinIO 下载文件
-        # 2. 调用 DocumentParser 解析
-        # 3. 调用 ChunkSplitter 切片
-        # 4. 调用 EmbeddingService 向量化
-        # 5. 存入向量数据库
-        # 6. 更新文档状态
-        pass
+        result = asyncio.run(_run(document_id, file_path, file_type))
+        asyncio.run(_update_db(document_id, result))
+        logger.info(f"[Task] done doc_id={document_id} chunks={result['chunk_count']}")
+        return result
     except Exception as e:
-        logger.error(f"Document parsing failed: doc_id={document_id}, error={e}")
-        # TODO: 更新文档状态为 FAILED
-        raise
+        logger.error(f"[Task] failed doc_id={document_id}: {e}")
+        asyncio.run(_update_db(document_id, {"status": "failed", "chunk_count": 0, "vector_ids": [], "error": str(e)}))
+        raise self.retry(exc=e)
+
+
+async def _run(document_id: int, file_path: str, file_type: str) -> dict:
+    from app.services.retrieval.vector_db import vector_db
+    from app.services.embedding.embedding import embedding_service
+    collection = f"kb_default_{settings.APP_NAME}"
+    dim = embedding_service.dimension if embedding_service._model else 1024
+    await vector_db.create_collection(collection, dim)
+    return await document_pipeline.process(document_id, file_path, file_type, collection)
+
+
+async def _update_db(document_id: int, result: dict):
+    async with AsyncSessionLocal() as db:
+        try:
+            doc = await db.get(Document, document_id)
+            if doc is None: return
+            doc.status = DocStatus(result["status"])
+            doc.chunk_count = result.get("chunk_count", 0)
+            if result.get("error"): doc.error_message = result["error"]
+            for i, vid in enumerate(result.get("vector_ids", [])):
+                db.add(DocumentChunk(document_id=document_id, chunk_index=i, content="", vector_id=vid))
+            await db.commit()
+        except Exception as e:
+            await db.rollback()
+            logger.error(f"DB update failed: {e}")

@@ -1,78 +1,47 @@
 <template>
-  <div class="chat-page flex h-full">
-    <!-- 对话列表 -->
-    <div class="chat-sidebar w-260px border-r border-gray-200 bg-white p-4">
-      <el-button type="primary" class="w-full mb-4" @click="startNewChat">
-        <el-icon><Plus /></el-icon>
-        新建对话
-      </el-button>
-      <el-input
-        v-model="searchKeyword"
-        placeholder="搜索对话..."
-        :prefix-icon="Search"
-        size="small"
-        class="mb-4"
-      />
-      <div class="conversation-list">
-        <div
-          v-for="conv in conversations"
-          :key="conv.id"
-          class="conversation-item p-3 mb-2 rounded cursor-pointer"
-          :class="{ active: conv.id === currentConvId }"
-          @click="selectConversation(conv.id)"
-        >
-          <div class="text-sm text-ellipsis">{{ conv.title }}</div>
-          <div class="text-xs text-gray-400 mt-1">{{ conv.updatedAt }}</div>
+  <div class="flex h-full">
+    <div class="w-260px border-r bg-white flex flex-col">
+      <div class="p-4"><el-button type="primary" class="w-full" @click="newChat"><el-icon><Plus /></el-icon>新建对话</el-button></div>
+      <div class="flex-1 overflow-y-auto px-2">
+        <div v-for="c in convs" :key="c.id" class="p-3 mb-1 rounded cursor-pointer hover:bg-gray-100"
+             :class="{ 'bg-blue-50': c.id === curId }" @click="selectConv(c.id)">
+          <div class="text-sm font-medium truncate">{{ c.title }}</div>
+          <div class="text-xs text-gray-400 mt-1">{{ c.message_count }} 条 · {{ c.updated_at?.slice(0, 10) }}</div>
         </div>
       </div>
     </div>
-
-    <!-- 对话主区域 -->
-    <div class="chat-main flex-1 flex flex-col">
-      <!-- 消息列表 -->
-      <div ref="messageContainer" class="message-list flex-1 overflow-y-auto p-6">
-        <div
-          v-for="msg in messages"
-          :key="msg.id"
-          class="message-item mb-6"
-          :class="msg.role === 'user' ? 'flex-row-reverse' : ''"
-        >
-          <div class="flex" :class="msg.role === 'user' ? 'justify-end' : 'justify-start'">
-            <el-avatar v-if="msg.role === 'assistant'" :size="36" icon="ChatDotRound" />
-            <div
-              class="message-bubble mx-3 p-3 rounded-lg max-w-70%"
-              :class="msg.role === 'user' ? 'bg-blue-500 text-white' : 'bg-white'"
-            >
-              <div v-html="msg.content" />
-              <div v-if="msg.references" class="references mt-2 pt-2 border-t text-xs text-gray-400">
-                <span v-for="ref in msg.references" :key="ref.id" class="mr-3">
-                  [{{ ref.source }}]
-                </span>
+    <div class="flex-1 flex flex-col bg-gray-50">
+      <div ref="msgBox" class="flex-1 overflow-y-auto p-6">
+        <el-empty v-if="!curId" description="新建对话开始提问" :image-size="100" class="mt-20" />
+        <div v-for="m in msgs" :key="m.id" class="mb-6">
+          <div v-if="m.role === 'user'" class="flex justify-end">
+            <div class="bg-blue-500 text-white px-4 py-2 rounded-xl max-w-70%">{{ m.content }}</div>
+            <el-avatar :size="32" :icon="UserFilled" class="ml-3" />
+          </div>
+          <div v-else class="flex justify-start">
+            <el-avatar :size="32" :icon="ChatDotRound" class="mr-3 flex-shrink-0" />
+            <div class="max-w-80%">
+              <div class="bg-white px-4 py-2 rounded-xl shadow-sm">
+                <div v-if="m.content" class="markdown-body" v-html="md.render(m.content)" />
+                <span v-if="m.streaming" class="typing">|</span>
+              </div>
+              <div v-if="m.refs?.length" class="mt-2 p-2 bg-white rounded border text-xs">
+                <div class="font-bold text-gray-500 mb-1">引用来源</div>
+                <div v-for="r in m.refs.slice(0,3)" :key="r.id" class="text-gray-500">
+                  <el-tag size="small" class="mr-1">{{ (r.score * 100).toFixed(0) }}%</el-tag>
+                  {{ r.doc || '未知文档' }}
+                </div>
               </div>
             </div>
-            <el-avatar v-if="msg.role === 'user'" :size="36" icon="UserFilled" />
           </div>
         </div>
+        <div v-if="streaming && !streamText" class="flex justify-start"><el-avatar :size="32" :icon="ChatDotRound" class="mr-3" /><div class="bg-white px-4 py-2 rounded-xl">思考中<span class="dots">...</span></div></div>
       </div>
-
-      <!-- 输入区域 -->
-      <div class="chat-input border-t border-gray-200 bg-white p-4">
-        <el-input
-          v-model="inputText"
-          type="textarea"
-          :rows="3"
-          placeholder="请输入您的问题... (Enter 发送, Shift+Enter 换行)"
-          @keydown.enter.exact.prevent="sendMessage"
-        />
-        <div class="flex-between mt-3">
-          <div class="flex gap-2">
-            <el-select v-model="selectedKB" placeholder="选择知识库" size="small" class="w-200px">
-              <el-option label="全部知识库" value="all" />
-            </el-select>
-          </div>
-          <el-button type="primary" :disabled="!inputText.trim()" @click="sendMessage">
-            发送
-          </el-button>
+      <div class="p-4 bg-white border-t">
+        <div class="flex gap-3">
+          <el-input v-model="input" type="textarea" :rows="2" placeholder="输入问题... (Enter 发送)" :disabled="streaming" @keydown.enter.exact.prevent="send" class="flex-1" />
+          <el-button type="primary" :disabled="!input.trim() || streaming" @click="send">{{ streaming ? '生成中' : '发送' }}</el-button>
+          <el-button v-if="streaming" type="danger" plain @click="stop">停止</el-button>
         </div>
       </div>
     </div>
@@ -80,24 +49,54 @@
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick } from 'vue'
-import { Search } from '@element-plus/icons-vue'
+import { ref, nextTick, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
+import { UserFilled, ChatDotRound } from '@element-plus/icons-vue'
+import MarkdownIt from 'markdown-it'
+import 'highlight.js/styles/github.css'
+import { api } from '@/api'
+import { useSSE } from '@/composables/useSSE'
 
-const conversations = ref<any[]>([])
-const messages = ref<any[]>([])
-const currentConvId = ref<number | null>(null)
-const inputText = ref('')
-const searchKeyword = ref('')
-const selectedKB = ref('all')
-const messageContainer = ref<HTMLElement>()
+const md = new MarkdownIt({ highlight(s, l) { return `<pre><code class="hljs">${s}</code></pre>` } })
+const { isStreaming: streaming, send: _sse, stop: _stop } = useSSE()
+const convs = ref<any[]>([]); const msgs = ref<any[]>([])
+const curId = ref<number | null>(null); const input = ref('')
+const msgBox = ref<HTMLElement>(); const streamText = ref('')
 
-function startNewChat() {}
-function selectConversation(id: number) {}
-function sendMessage() {}
+onMounted(() => loadConvs())
+
+async function loadConvs() { const r = await api.get('/chat/'); convs.value = r.data.data.items || [] }
+async function newChat() { const r = await api.post('/chat/'); convs.value.unshift(r.data.data); selectConv(r.data.data.id) }
+
+async function selectConv(id: number) {
+  curId.value = id; streamText.value = ''
+  const r = await api.get(`/chat/${id}/messages`)
+  msgs.value = (r.data.data.items || []).map((m: any) => ({ ...m, streaming: false, refs: m.references }))
+  await scroll()
+}
+
+async function send() {
+  const c = input.value.trim(); if (!c || streaming.value) return; input.value = ''; streamText.value = ''
+  if (!curId.value) await newChat(); if (!curId.value) return
+  msgs.value.push({ id: Date.now(), role: 'user', content: c })
+  const am = { id: Date.now() + 1, role: 'assistant', content: '', refs: null, streaming: true }
+  msgs.value.push(am)
+  await scroll()
+  await _sse(`/api/v1/chat/${curId.value}/messages`, { content: c }, {
+    onContent(d: string) { am.content += d; streamText.value += d; scroll() },
+    onReferences(d: any[]) { am.refs = d },
+    onDone() { am.streaming = false; loadConvs() },
+    onError(e: Error) { am.streaming = false; am.content = am.content || e.message; ElMessage.error(e.message) },
+  })
+}
+
+async function stop() { _stop(); const last = msgs.value[msgs.value.length - 1]; if (last?.role === 'assistant') { last.streaming = false; if (!last.content) last.content = '（已停止）' } }
+async function scroll() { await nextTick(); msgBox.value && (msgBox.value.scrollTop = msgBox.value.scrollHeight) }
 </script>
 
 <style scoped>
-.conversation-item:hover { background: #f5f7fa; }
-.conversation-item.active { background: #ecf5ff; border-left: 3px solid #409eff; }
-.message-bubble { box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+.typing { animation: blink 1s infinite; color: #409eff; font-weight: bold; }
+@keyframes blink { 0%,50% { opacity:1 } 51%,100% { opacity:0 } }
+.dots::after { animation: dots 1.5s infinite; content: ''; }
+@keyframes dots { 0% { content:'.' } 33% { content:'..' } 66% { content:'...' } }
 </style>

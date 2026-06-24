@@ -1,42 +1,89 @@
-"""
-文档管理 API
-"""
-from fastapi import APIRouter, UploadFile, File
+"""文档管理 API"""
+import os, uuid
+from pathlib import Path
+from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, Query
+from sqlalchemy import select, func, delete
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.config import settings
+from app.core.database import get_db
+from app.core.dependencies import require_auth
+from app.models.document import Document, DocStatus, DocumentChunk
+from app.models.knowledge_base import KBDocument
+from app.schemas.common import APIResponse
+from app.tasks.document import parse_document
 
 router = APIRouter()
+UPLOAD_DIR = Path("data/uploads")
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @router.post("/upload")
-async def upload_document(file: UploadFile = File(...)):
-    """上传单个文档"""
-    pass
+async def upload(file: UploadFile = File(...), knowledge_base_id: int = Query(None),
+                 db: AsyncSession = Depends(get_db), user: dict = Depends(require_auth)):
+    ext = Path(file.filename).suffix.lower()
+    if ext not in settings.ALLOWED_EXTENSIONS:
+        raise HTTPException(400, detail=f"不支持的文件类型: {ext}")
+    content = await file.read()
+    if len(content) > settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024:
+        raise HTTPException(413, detail=f"文件超过 {settings.MAX_UPLOAD_SIZE_MB}MB")
+    unique = f"{uuid.uuid4().hex}{ext}"
+    fp = UPLOAD_DIR / unique
+    with open(fp, "wb") as f: f.write(content)
 
+    doc = Document(filename=unique, original_name=file.filename, file_type=ext,
+                   file_size=len(content), file_path=str(fp), uploader_id=int(user["user_id"]))
+    db.add(doc); await db.flush(); await db.refresh(doc)
 
-@router.post("/batch-upload")
-async def batch_upload_documents():
-    """批量上传文档"""
-    pass
+    if knowledge_base_id:
+        db.add(KBDocument(kb_id=knowledge_base_id, document_id=doc.id))
+    await db.commit()
+
+    parse_document.delay(document_id=doc.id, file_path=str(fp), file_type=ext)
+    return APIResponse(code=201, data={"id": doc.id, "original_name": doc.original_name, "file_type": doc.file_type,
+                                        "file_size": doc.file_size, "status": doc.status.value,
+                                        "created_at": doc.created_at.isoformat()}, message="上传成功，后台解析中")
 
 
 @router.get("/")
-async def list_documents():
-    """文档列表"""
-    pass
+async def list_docs(page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
+                    status: str = Query(None), file_type: str = Query(None), keyword: str = Query(None),
+                    db: AsyncSession = Depends(get_db), user: dict = Depends(require_auth)):
+    q = select(Document)
+    if status: q = q.where(Document.status == status)
+    if file_type: q = q.where(Document.file_type == file_type)
+    if keyword: q = q.where(Document.original_name.contains(keyword))
+    if user.get("role") != "admin": q = q.where(Document.uploader_id == int(user["user_id"]))
+    total = (await db.execute(select(func.count()).select_from(q.subquery()))).scalar()
+    result = await db.execute(q.order_by(Document.created_at.desc()).offset((page - 1) * page_size).limit(page_size))
+    items = [{"id": d.id, "original_name": d.original_name, "file_type": d.file_type, "file_size": d.file_size,
+              "status": d.status.value, "chunk_count": d.chunk_count, "created_at": d.created_at.isoformat()}
+             for d in result.scalars().all()]
+    return APIResponse(data={"items": items, "total": total, "page": page, "page_size": page_size})
 
 
 @router.get("/{document_id}")
-async def get_document(document_id: int):
-    """文档详情"""
-    pass
+async def get_doc(document_id: int, db: AsyncSession = Depends(get_db), user: dict = Depends(require_auth)):
+    doc = await db.get(Document, document_id)
+    if doc is None: raise HTTPException(404, detail="文档不存在")
+    chunk_r = await db.execute(select(DocumentChunk).where(DocumentChunk.document_id == document_id).limit(10))
+    kb_r = await db.execute(select(KBDocument.kb_id).where(KBDocument.document_id == document_id))
+    return APIResponse(data={"id": doc.id, "original_name": doc.original_name, "filename": doc.filename,
+                              "file_type": doc.file_type, "file_size": doc.file_size, "status": doc.status.value,
+                              "chunk_count": doc.chunk_count, "error_message": doc.error_message,
+                              "kb_ids": [r[0] for r in kb_r.all()],
+                              "chunks": [{"chunk_index": c.chunk_index, "vector_id": c.vector_id} for c in chunk_r.scalars().all()],
+                              "created_at": doc.created_at.isoformat()})
 
 
 @router.delete("/{document_id}")
-async def delete_document(document_id: int):
-    """删除文档"""
-    pass
-
-
-@router.post("/{document_id}/reparse")
-async def reparse_document(document_id: int):
-    """重新解析文档"""
-    pass
+async def delete_doc(document_id: int, db: AsyncSession = Depends(get_db), user: dict = Depends(require_auth)):
+    doc = await db.get(Document, document_id)
+    if doc is None: raise HTTPException(404, detail="文档不存在")
+    if user["role"] != "admin" and doc.uploader_id != int(user["user_id"]):
+        raise HTTPException(403, detail="无权删除")
+    try: os.remove(doc.file_path)
+    except FileNotFoundError: pass
+    await db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == document_id))
+    await db.execute(delete(KBDocument).where(KBDocument.document_id == document_id))
+    await db.delete(doc); await db.commit()
+    return APIResponse(message="删除成功")
