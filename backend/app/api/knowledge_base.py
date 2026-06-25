@@ -13,7 +13,9 @@ router = APIRouter()
 
 @router.post("/")
 async def create(body: dict, db: AsyncSession = Depends(get_db), user: dict = Depends(require_auth)):
-    kb = await kb_service.create(db, name=body["name"], description=body.get("description", ""),
+    if not body.get("name", "").strip():
+        raise HTTPException(400, detail="知识库名称不能为空")
+    kb = await kb_service.create(db, name=body["name"].strip(), description=body.get("description", ""),
         embedding_model=body.get("embedding_model", "BAAI/bge-m3"), is_public=body.get("is_public", False),
         created_by=int(user["user_id"]))
     return APIResponse(code=201, data=_kb_dict(kb), message="知识库创建成功")
