@@ -41,7 +41,14 @@ async def send_msg(conv_id: int, body: dict, db: AsyncSession = Depends(get_db),
     if conv is None or conv.user_id != int(user["user_id"]):
         raise HTTPException(404, detail="对话不存在")
 
-    # 保存用户消息
+    # 保存用户消息 + 解析知识库
+    kb_id = body.get("knowledge_base_id") or conv.kb_id
+    collection = "kb_default_知识库问答平台"
+    if kb_id:
+        from app.models.knowledge_base import KnowledgeBase
+        kb = await db.get(KnowledgeBase, kb_id)
+        if kb: collection = kb.collection_name; conv.kb_id = kb_id
+
     db.add(Message(conversation_id=conv_id, role="user", content=content)); await db.flush()
 
     # 获取历史
@@ -53,7 +60,7 @@ async def send_msg(conv_id: int, body: dict, db: AsyncSession = Depends(get_db),
         try:
             yield _sse("thinking", "正在检索...")
             t0 = time.time()
-            async for evt in rag_agent.answer(query=content, collection=f"kb_default_知识库问答平台", history=history):
+            async for evt in rag_agent.answer(query=content, collection=collection, history=history):
                 if evt["type"] == "content": full += evt["data"]; yield _sse("content", evt["data"])
                 elif evt["type"] == "references": refs = evt["data"]; yield _sse("references", evt["data"])
             yield _sse("usage", {"took_ms": int((time.time() - t0) * 1000), "chars": len(full)})

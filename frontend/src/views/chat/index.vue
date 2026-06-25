@@ -38,6 +38,11 @@
         <div v-if="streaming && !streamText" class="flex justify-start"><el-avatar :size="32" :icon="ChatDotRound" class="mr-3" /><div class="bg-white px-4 py-2 rounded-xl">思考中<span class="dots">...</span></div></div>
       </div>
       <div class="p-4 bg-white border-t">
+        <div class="flex gap-2 mb-2">
+          <el-select v-model="selectedKB" placeholder="选择知识库（可选）" size="small" clearable class="w-250px" @change="(val: number | null) => selectedKB = val">
+            <el-option v-for="kb in kbStore.knowledgeBases" :key="kb.id" :label="kb.name" :value="kb.id" />
+          </el-select>
+        </div>
         <div class="flex gap-3">
           <el-input v-model="input" type="textarea" :rows="2" placeholder="输入问题... (Enter 发送)" :disabled="streaming" @keydown.enter.exact.prevent="send" class="flex-1" />
           <el-button type="primary" :disabled="!input.trim() || streaming" @click="send">{{ streaming ? '生成中' : '发送' }}</el-button>
@@ -56,14 +61,17 @@ import MarkdownIt from 'markdown-it'
 import 'highlight.js/styles/github.css'
 import { api } from '@/api'
 import { useSSE } from '@/composables/useSSE'
+import { useKnowledgeBaseStore } from '@/pinia'
 
 const md = new MarkdownIt({ highlight(s, l) { return `<pre><code class="hljs">${s}</code></pre>` } })
 const { isStreaming: streaming, send: _sse, stop: _stop } = useSSE()
+const kbStore = useKnowledgeBaseStore()
 const convs = ref<any[]>([]); const msgs = ref<any[]>([])
 const curId = ref<number | null>(null); const input = ref('')
+const selectedKB = ref<number | null>(null)
 const msgBox = ref<HTMLElement>(); const streamText = ref('')
 
-onMounted(() => loadConvs())
+onMounted(() => { loadConvs(); kbStore.fetchAll() })
 
 async function loadConvs() { const r = await api.get('/chat/'); convs.value = r.data.data.items || [] }
 async function newChat() { const r = await api.post('/chat/'); convs.value.unshift(r.data.data); selectConv(r.data.data.id) }
@@ -82,7 +90,10 @@ async function send() {
   const am = { id: Date.now() + 1, role: 'assistant', content: '', refs: null, streaming: true }
   msgs.value.push(am)
   await scroll()
-  await _sse(`/api/v1/chat/${curId.value}/messages`, { content: c }, {
+  const body: any = { content: c }
+  if (selectedKB.value) body.knowledge_base_id = selectedKB.value
+
+  await _sse(`/api/v1/chat/${curId.value}/messages`, body, {
     onContent(d: string) { am.content += d; streamText.value += d; scroll() },
     onReferences(d: any[]) { am.refs = d },
     onDone() { am.streaming = false; loadConvs() },
