@@ -1,7 +1,10 @@
 <template>
   <div class="flex h-full">
     <div class="w-260px border-r bg-white flex flex-col">
-      <div class="p-4"><el-button type="primary" class="w-full" @click="newChat"><el-icon><Plus /></el-icon>新建对话</el-button></div>
+      <div class="p-4">
+        <el-button type="primary" class="w-full mb-3" @click="newChat"><el-icon><Plus /></el-icon>新建对话</el-button>
+        <el-input v-model="convSearch" placeholder="搜索对话..." :prefix-icon="Search" size="small" clearable @input="loadConvs" />
+      </div>
       <div class="flex-1 overflow-y-auto px-2">
         <div v-for="c in convs" :key="c.id" class="p-3 mb-1 rounded cursor-pointer hover:bg-gray-100"
              :class="{ 'bg-blue-50': c.id === curId }" @click="selectConv(c.id)">
@@ -32,6 +35,14 @@
                   {{ r.doc || '未知文档' }}
                 </div>
               </div>
+              <div v-if="m.role === 'assistant' && !m.streaming" class="flex gap-1 mt-1 ml-1">
+                <el-button size="small" text :type="m.feedback === 'like' ? 'primary' : ''" @click="sendFeedback(m, 'like')">
+                  <el-icon><ThumbsUp /></el-icon>
+                </el-button>
+                <el-button size="small" text :type="m.feedback === 'dislike' ? 'danger' : ''" @click="sendFeedback(m, 'dislike')">
+                  <el-icon><ThumbsDown /></el-icon>
+                </el-button>
+              </div>
             </div>
           </div>
         </div>
@@ -56,7 +67,7 @@
 <script setup lang="ts">
 import { ref, nextTick, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { UserFilled, ChatDotRound } from '@element-plus/icons-vue'
+import { UserFilled, ChatDotRound, ThumbsUp, ThumbsDown, Search } from '@element-plus/icons-vue'
 import MarkdownIt from 'markdown-it'
 import 'highlight.js/styles/github.css'
 import { api } from '@/api'
@@ -68,12 +79,16 @@ const { isStreaming: streaming, send: _sse, stop: _stop } = useSSE()
 const kbStore = useKnowledgeBaseStore()
 const convs = ref<any[]>([]); const msgs = ref<any[]>([])
 const curId = ref<number | null>(null); const input = ref('')
-const selectedKB = ref<number | null>(null)
+const selectedKB = ref<number | null>(null); const convSearch = ref('')
 const msgBox = ref<HTMLElement>(); const streamText = ref('')
 
 onMounted(() => { loadConvs(); kbStore.fetchAll() })
 
-async function loadConvs() { const r = await api.get('/chat/'); convs.value = r.data.data.items || [] }
+async function loadConvs() {
+  const params: any = {}
+  if (convSearch.value) params.keyword = convSearch.value
+  const r = await api.get('/chat/', { params }); convs.value = r.data.data.items || []
+}
 async function newChat() { const r = await api.post('/chat/'); convs.value.unshift(r.data.data); selectConv(r.data.data.id) }
 
 async function selectConv(id: number) {
@@ -102,6 +117,12 @@ async function send() {
 }
 
 async function stop() { _stop(); const last = msgs.value[msgs.value.length - 1]; if (last?.role === 'assistant') { last.streaming = false; if (!last.content) last.content = '（已停止）' } }
+async function sendFeedback(m: any, fb: string) {
+  try {
+    await api.post(`/chat/${curId.value}/messages/${m.id}/feedback`, { feedback: fb })
+    m.feedback = m.feedback === fb ? null : fb
+  } catch { ElMessage.error('反馈提交失败') }
+}
 async function scroll() { await nextTick(); msgBox.value && (msgBox.value.scrollTop = msgBox.value.scrollHeight) }
 </script>
 
