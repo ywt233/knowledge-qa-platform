@@ -5,6 +5,7 @@ from app.services.document_processing.parser import parser as doc_parser
 from app.services.document_processing.splitter import splitter as chunk_splitter
 from app.services.embedding.embedding import embedding_service
 from app.services.retrieval.vector_db import vector_db
+from app.services.retrieval.bm25 import bm25_service
 
 
 class DocumentPipeline:
@@ -33,7 +34,12 @@ class DocumentPipeline:
                 })
             await vector_db.add_vectors(collection=collection_name, ids=vids, vectors=vectors, metadatas=metadatas)
 
-            logger.info(f"Pipeline done: {len(vids)} vectors")
+            # Step5: 同步构建 BM25 索引
+            logger.info(f"Step5: indexing to BM25")
+            bm25_chunks = [{"id": vids[i], "metadata": metadatas[i]} for i in range(len(vids))]
+            bm25_service.index_collection(collection_name, bm25_chunks)
+
+            logger.info(f"Pipeline done: {len(vids)} vectors + BM25")
             return {"chunk_count": len(chunks), "vector_ids": vids, "status": "parsed", "error": None}
         except Exception as e:
             logger.error(f"Pipeline failed: {e}")
