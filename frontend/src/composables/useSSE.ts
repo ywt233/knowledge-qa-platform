@@ -2,6 +2,7 @@ import { ref, type Ref } from 'vue'
 
 interface Callbacks {
   onThinking?: (d: string) => void
+  onRetrieval?: (d: any) => void
   onContent?: (d: string) => void
   onReferences?: (d: any[]) => void
   onUsage?: (d: any) => void
@@ -33,6 +34,7 @@ export function useSSE() {
               const p = JSON.parse(d)
               switch (p.type) {
                 case 'thinking': cb.onThinking?.(p.data); break
+                case 'retrieval': cb.onRetrieval?.(p.data); break
                 case 'content': cb.onContent?.(p.data); break
                 case 'references': cb.onReferences?.(p.data); break
                 case 'usage': cb.onUsage?.(p.data); break

@@ -25,6 +25,9 @@ class BM25Scorer:
         for term in terms:
             self.term_freqs[doc_id][term] += 1
         self.total_docs += 1
+
+    def finalize(self):
+        """批量添加后调用，计算平均文档长度"""
         self.avg_dl = sum(len(self._tokenize(d["content"])) for d in self.documents.values()) / max(self.total_docs, 1)
 
     def search(self, query: str, top_k: int = 10) -> list[dict]:
@@ -66,16 +69,19 @@ class Bm25Service:
         self._scorers: dict[str, BM25Scorer] = {}  # collection -> scorer
 
     def index_collection(self, collection: str, chunks: list[dict]):
-        """从向量库导入所有 chunk 建立 BM25 索引"""
-        scorer = BM25Scorer()
+        """增量索引：新 chunk 追加到已有 scorer，不覆盖"""
+        scorer = self._scorers.get(collection)
+        if scorer is None:
+            scorer = BM25Scorer()
+            self._scorers[collection] = scorer
         for chunk in chunks:
             scorer.add(
                 doc_id=chunk["id"],
                 content=chunk.get("metadata", {}).get("content", ""),
                 metadata=chunk.get("metadata", {}),
             )
-        self._scorers[collection] = scorer
-        logger.info(f"BM25 indexed {collection}: {scorer.total_docs} docs")
+        scorer.finalize()
+        logger.info(f"BM25 indexed {collection}: {scorer.total_docs} docs (+{len(chunks)} chunks)")
 
     def search(self, collection: str, query: str, top_k: int = 10) -> list[dict]:
         scorer = self._scorers.get(collection)

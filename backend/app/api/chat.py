@@ -81,6 +81,7 @@ async def send_msg(conv_id: int, body: dict, db: AsyncSession = Depends(get_db),
             t0 = time.time()
             async for evt in rag_agent.answer(query=content, collection=collection, history=history):
                 if evt["type"] == "content": full += evt["data"]; yield _sse("content", evt["data"])
+                elif evt["type"] == "retrieval": yield _sse("retrieval", evt["data"])
                 elif evt["type"] == "references": refs = evt["data"]; yield _sse("references", evt["data"])
             yield _sse("usage", {"took_ms": int((time.time() - t0) * 1000), "chars": len(full)})
             yield "data: [DONE]\n\n"

@@ -65,6 +65,8 @@ async def delete_kb(kb_id: int, db: AsyncSession = Depends(get_db), user: dict =
 
 @router.post("/{kb_id}/documents")
 async def add_docs(kb_id: int, body: dict, db: AsyncSession = Depends(get_db), user: dict = Depends(require_auth)):
+    kb = await kb_service.get(db, kb_id, int(user["user_id"]), user.get("role") == "admin")
+    if kb is None: raise HTTPException(404, detail="知识库不存在或无权限")
     try:
         result = await kb_service.add_documents(db, kb_id, body["document_ids"])
     except ValueError as e:
@@ -74,6 +76,8 @@ async def add_docs(kb_id: int, body: dict, db: AsyncSession = Depends(get_db), u
 
 @router.delete("/{kb_id}/documents/{document_id}")
 async def remove_doc(kb_id: int, document_id: int, db: AsyncSession = Depends(get_db), user: dict = Depends(require_auth)):
+    kb = await kb_service.get(db, kb_id, int(user["user_id"]), user.get("role") == "admin")
+    if kb is None: raise HTTPException(404, detail="知识库不存在或无权限")
     ok = await kb_service.remove_document(db, kb_id, document_id)
     if not ok: raise HTTPException(404, detail="文档不在该知识库中")
     return APIResponse(message="已移除")
