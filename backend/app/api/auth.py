@@ -8,6 +8,7 @@ from app.models.user import User
 from app.schemas.user import UserLogin, UserCreate, PasswordChange, UserResponse, TokenResponse
 from app.schemas.common import APIResponse
 from app.services.user.auth_service import auth_service
+from app.services.audit import audit_service
 
 router = APIRouter()
 
@@ -17,6 +18,9 @@ async def login(data: UserLogin, db: AsyncSession = Depends(get_db)):
     user, token = await auth_service.authenticate(db, data.username, data.password)
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
+    # 审计日志（异步，不阻塞响应）
+    import asyncio
+    asyncio.create_task(audit_service.log(user.id, user.username, "login", "系统登录", {"ip": "127.0.0.1"}))
     return APIResponse(data=TokenResponse(
         access_token=token, expires_in=3600,
         user=UserResponse.model_validate(user),
