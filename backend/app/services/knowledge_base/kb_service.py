@@ -80,7 +80,7 @@ class KnowledgeBaseService:
         await db.delete(kd)
         kb = await db.get(KnowledgeBase, kb_id)
         if kb and kb.doc_count > 0: kb.doc_count -= 1
-        await db.flush()
+        await db.commit()
         return True
 
 

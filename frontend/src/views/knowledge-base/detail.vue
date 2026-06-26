@@ -63,10 +63,11 @@ onMounted(async () => {
 onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
 
 async function loadDocs() {
+  loading.value = true
   try {
-    const r = await api.get('/documents/', { params: { knowledge_base_id: kb.value.id, page_size: 100 } })
-    documents.value = r.data.data.items
-  } catch {} finally { loading.value = false }
+    const r = await api.get('/documents/', { params: { knowledge_base_id: kb.value?.id, page_size: 100, _t: Date.now() } })
+    documents.value = r.data.data.items || []
+  } catch (e) { console.error('loadDocs failed', e) } finally { loading.value = false }
 }
 
 function startPolling() {
