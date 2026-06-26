@@ -8,8 +8,7 @@
       <el-menu :default-active="activeMenu" :collapse="collapsed" :collapse-transition="false"
         background-color="#f5f1ec" text-color="#8b8178" active-text-color="#7c9a92" router>
         <el-menu-item index="/chat"><el-icon><ChatDotRound /></el-icon><template #title>AI 问答</template></el-menu-item>
-        <el-menu-item index="/documents"><el-icon><Document /></el-icon><template #title>文档归档</template></el-menu-item>
-        <el-menu-item index="/knowledge-base"><el-icon><Collection /></el-icon><template #title>知识库</template></el-menu-item>
+                <el-menu-item index="/knowledge-base"><el-icon><Collection /></el-icon><template #title>知识库</template></el-menu-item>
         <el-menu-item index="/dashboard"><el-icon><DataAnalysis /></el-icon><template #title>仪表盘</template></el-menu-item>
         <el-sub-menu index="/system" v-if="auth.isAdmin">
           <template #title><el-icon><Setting /></el-icon><span>系统管理</span></template>

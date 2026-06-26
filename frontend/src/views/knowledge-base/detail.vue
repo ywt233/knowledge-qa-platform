@@ -32,9 +32,10 @@
         <el-table-column label="大小" width="100"><template #default="{row}">{{ formatSize(row.file_size) }}</template></el-table-column>
         <el-table-column label="状态" width="90"><template #default="{row}"><el-tag :type="statusT(row.status)" size="small">{{ statusL(row.status) }}</el-tag></template></el-table-column>
         <el-table-column prop="created_at" label="上传时间" width="170" />
-        <el-table-column label="操作" width="100">
+        <el-table-column label="操作" width="160">
           <template #default="{row}">
-            <el-popconfirm title="从知识库移除？" @confirm="removeDoc(row.id)"><template #reference><el-button size="small" type="danger" text>移除</el-button></template></el-popconfirm>
+            <el-popconfirm title="从此KB移除？" @confirm="removeDoc(row.id)"><template #reference><el-button size="small" type="warning" text>移除</el-button></template></el-popconfirm>
+            <el-popconfirm title="彻底删除文档？向量数据也将清除" @confirm="deleteDoc(row.id)"><template #reference><el-button size="small" type="danger" text>删除</el-button></template></el-popconfirm>
           </template>
         </el-table-column>
       </el-table>
@@ -133,6 +134,15 @@ async function addSelected() {
     await api.post(`/knowledge-bases/${kb.value.id}/documents`, { document_ids: ids })
     ElMessage.success('已添加'); addDialogVisible.value = false; await loadDocs(); await store.fetchDetail(kb.value.id)
   } catch { ElMessage.error('添加失败') }
+}
+
+async function deleteDoc(docId: number) {
+  try {
+    await api.delete(`/documents/${docId}`)
+    documents.value = documents.value.filter(d => d.id !== docId)
+    ElMessage.success('已删除')
+    await store.fetchDetail(kb.value.id)
+  } catch { ElMessage.error('删除失败') }
 }
 
 async function removeDoc(docId: number) {
