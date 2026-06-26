@@ -57,11 +57,15 @@ async def upload(file: UploadFile = File(...), knowledge_base_id: int = Form(Non
 @router.get("/")
 async def list_docs(page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
                     status: str = Query(None), file_type: str = Query(None), keyword: str = Query(None),
+                    knowledge_base_id: int = Query(None),
                     db: AsyncSession = Depends(get_db), user: dict = Depends(require_auth)):
     q = select(Document)
     if status: q = q.where(Document.status == status)
     if file_type: q = q.where(Document.file_type == file_type)
     if keyword: q = q.where(Document.original_name.contains(keyword))
+    if knowledge_base_id:
+        q = q.join(KBDocument, Document.id == KBDocument.document_id)\
+             .where(KBDocument.kb_id == knowledge_base_id)
     if user.get("role") != "admin": q = q.where(Document.uploader_id == int(user["user_id"]))
     total = (await db.execute(select(func.count()).select_from(q.subquery()))).scalar()
     result = await db.execute(q.order_by(Document.created_at.desc()).offset((page - 1) * page_size).limit(page_size))
