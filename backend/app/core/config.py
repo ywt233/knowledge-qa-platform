@@ -71,7 +71,7 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
 
     # Reranker 模型
-    RERANKER_MODEL: str = "BAAI/bge-reranker-v2-m3"
+    RERANKER_MODEL: str = "e:/hf_model/BAAI/bge-reranker-v2-m3"
     RERANKER_DEVICE: str = "cpu"
 
     # 向量数据库
