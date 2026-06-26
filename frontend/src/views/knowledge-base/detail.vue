@@ -122,7 +122,7 @@ async function openAddDialog() {
   try {
     const r = await api.get('/documents/', { params: { page_size: 100, _t: Date.now() } })
     const currentIds = new Set(kb.value?.document_ids || [])
-    availableDocs.value = (r.data.data.items || []).filter((d: any) => !currentIds.has(d.id))
+    availableDocs.value = (r.data.data.items || []).filter((d: any) => !currentIds.has(d.id) && d.status === 'parsed')
   } catch {} finally { loadingAll.value = false }
 }
 
@@ -131,8 +131,11 @@ function onSelect(val: any[]) { selectedDocs.value = val }
 async function addSelected() {
   try {
     const ids = selectedDocs.value.map((d: any) => d.id)
-    await api.post(`/knowledge-bases/${kb.value.id}/documents`, { document_ids: ids })
-    ElMessage.success('已添加'); addDialogVisible.value = false; await loadDocs(); await store.fetchDetail(kb.value.id)
+    const r = await api.post(`/knowledge-bases/${kb.value.id}/documents`, { document_ids: ids })
+    const { added, skipped } = r.data.data
+    if (skipped) ElMessage.warning(`添加 ${added} 个，跳过 ${skipped} 个（需解析完成）`)
+    else ElMessage.success(`已添加 ${added} 个`)
+    addDialogVisible.value = false; await loadDocs(); await store.fetchDetail(kb.value.id)
   } catch { ElMessage.error('添加失败') }
 }
 
