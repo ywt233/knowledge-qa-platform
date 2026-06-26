@@ -1,0 +1,95 @@
+<template>
+  <div class="p-6">
+    <div class="flex-between mb-4">
+      <div class="flex-center gap-3">
+        <el-page-header @back="$router.push('/knowledge-base')">
+          <template #content><span class="text-lg font-bold">{{ kb?.name || '知识库详情' }}</span></template>
+        </el-page-header>
+      </div>
+      <div class="flex gap-2">
+        <el-upload multiple :show-file-list="false" :http-request="uploadFile" :before-upload="checkFile">
+          <el-button type="primary"><el-icon><Upload /></el-icon>上传文档</el-button>
+        </el-upload>
+      </div>
+    </div>
+
+    <el-descriptions :column="3" border class="mb-6" v-if="kb">
+      <el-descriptions-item label="描述">{{ kb.description || '-' }}</el-descriptions-item>
+      <el-descriptions-item label="文档数">{{ kb.doc_count }}</el-descriptions-item>
+      <el-descriptions-item label="切片数">{{ kb.chunk_count }}</el-descriptions-item>
+      <el-descriptions-item label="向量模型">{{ kb.embedding_model }}</el-descriptions-item>
+      <el-descriptions-item label="可见性">{{ kb.is_public ? '公开' : '私有' }}</el-descriptions-item>
+      <el-descriptions-item label="创建时间">{{ kb.created_at?.slice(0,10) }}</el-descriptions-item>
+    </el-descriptions>
+
+    <el-card>
+      <template #header><span class="font-bold">文档列表</span></template>
+      <el-table :data="documents" stripe v-loading="loading">
+        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column prop="original_name" label="文件名" min-width="200" />
+        <el-table-column prop="file_type" label="类型" width="80" />
+        <el-table-column label="大小" width="100"><template #default="{row}">{{ formatSize(row.file_size) }}</template></el-table-column>
+        <el-table-column label="状态" width="90"><template #default="{row}"><el-tag :type="statusT(row.status)" size="small">{{ statusL(row.status) }}</el-tag></template></el-table-column>
+        <el-table-column prop="created_at" label="上传时间" width="170" />
+        <el-table-column label="操作" width="100">
+          <template #default="{row}">
+            <el-popconfirm title="从知识库移除？" @confirm="removeDoc(row.id)"><template #reference><el-button size="small" type="danger" text>移除</el-button></template></el-popconfirm>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-card>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { api } from '@/api'
+import { useKnowledgeBaseStore } from '@/pinia'
+
+const route = useRoute()
+const store = useKnowledgeBaseStore()
+const kb = ref<any>(null)
+const documents = ref<any[]>([])
+const loading = ref(false)
+
+onMounted(async () => {
+  const id = Number(route.params.id)
+  kb.value = await store.fetchDetail(id)
+  await loadDocs()
+})
+
+async function loadDocs() {
+  loading.value = true
+  try {
+    const r = await api.get('/documents/', { params: { knowledge_base_id: kb.value.id, page_size: 100 } })
+    documents.value = r.data.data.items
+  } catch {} finally { loading.value = false }
+}
+
+async function uploadFile(options: any) {
+  try {
+    const fd = new FormData(); fd.append('file', options.file)
+    fd.append('knowledge_base_id', String(kb.value.id))
+    await api.post('/documents/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+    ElMessage.success('上传成功，后台解析中'); loadDocs(); store.fetchDetail(kb.value.id)
+  } catch (e: any) { ElMessage.error(e?.response?.data?.detail || '上传失败') }
+}
+
+function checkFile(file: File) {
+  if (file.size > 100 * 1024 * 1024) { ElMessage.error('文件不能超过100MB'); return false }
+  return true
+}
+
+async function removeDoc(docId: number) {
+  try {
+    await api.delete(`/knowledge-bases/${kb.value.id}/documents/${docId}`)
+    ElMessage.success('已移除'); loadDocs(); store.fetchDetail(kb.value.id)
+  } catch { ElMessage.error('移除失败') }
+}
+
+function formatSize(b: number) { if (!b) return '0 B'; const i = Math.floor(Math.log(b) / Math.log(1024)); return (b / Math.pow(1024, i)).toFixed(1) + ' ' + ['B', 'KB', 'MB', 'GB'][i] }
+function statusT(s: string) { return { parsed: 'success', parsing: 'warning', failed: 'danger', uploaded: 'info' }[s] || 'info' }
+function statusL(s: string) { return { uploaded: '已上传', parsing: '解析中', parsed: '已解析', failed: '失败' }[s] || s }
+</script>

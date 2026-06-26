@@ -10,7 +10,7 @@ from app.services.retrieval.bm25 import bm25_service
 
 class DocumentPipeline:
 
-    async def process(self, document_id: int, file_path: str, file_type: str, collection_name: str) -> dict:
+    async def process(self, document_id: int, file_path: str, file_type: str, collection_name: str, document_name: str = "") -> dict:
         try:
             logger.info(f"Step1: parsing doc {document_id}")
             paragraphs = await doc_parser.parse(file_path, file_type)
@@ -29,6 +29,7 @@ class DocumentPipeline:
             for i, c in enumerate(chunks):
                 metadatas.append({
                     "document_id": str(document_id), "chunk_index": i,
+                    "document_name": document_name or str(document_id),
                     "content": c["content"],
                     **{k: str(v) for k, v in c.get("metadata", {}).items()},
                 })

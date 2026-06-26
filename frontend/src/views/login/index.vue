@@ -54,5 +54,5 @@ async function handleLogin() {
 </script>
 
 <style scoped>
-.login-page { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+.login-page { background: linear-gradient(135deg, #c9bfb5 0%, #a89b8c 100%); }
 </style>

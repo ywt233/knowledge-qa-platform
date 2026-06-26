@@ -10,6 +10,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'chat', name: 'Chat', component: () => import('@/views/chat/index.vue'), meta: { title: 'AI 问答', icon: 'ChatDotRound' } },
       { path: 'documents', name: 'Documents', component: () => import('@/views/document/index.vue'), meta: { title: '文档管理', icon: 'Document' } },
       { path: 'knowledge-base', name: 'KnowledgeBase', component: () => import('@/views/knowledge-base/index.vue'), meta: { title: '知识库', icon: 'Collection' } },
+      { path: 'knowledge-base/:id', name: 'KBDetail', component: () => import('@/views/knowledge-base/detail.vue'), meta: { title: '知识库详情', hidden: true } },
       { path: 'dashboard', name: 'Dashboard', component: () => import('@/views/dashboard/index.vue'), meta: { title: '仪表盘', icon: 'DataAnalysis' } },
       {
         path: 'system', name: 'System', redirect: '/system/users',
