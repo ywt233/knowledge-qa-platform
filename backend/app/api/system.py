@@ -1,13 +1,13 @@
 """系统管理 API"""
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, func, cast, Date
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from app.core.database import get_db
 from app.core.dependencies import require_admin
 from app.models.document import Document
-from app.models.chat import Conversation, Message
+from app.models.chat import Message
 from app.models.user import User
 from app.models.system import AuditLog, SystemConfig
 from app.schemas.common import APIResponse

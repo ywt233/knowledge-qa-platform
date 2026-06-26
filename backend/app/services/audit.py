@@ -6,7 +6,7 @@ from app.models.system import AuditLog
 class AuditService:
 
     async def log(self, user_id: int | None, username: str | None, action: str, resource: str = None,
-                  detail: dict = None, ip_address: str = None):
+                  detail: str = None, ip_address: str = None):
         """异步写入审计日志（不阻塞主请求）"""
         async with AsyncSessionLocal() as db:
             try:

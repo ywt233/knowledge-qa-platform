@@ -1,4 +1,5 @@
 """认证 API"""
+import json
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -18,9 +19,12 @@ async def login(data: UserLogin, db: AsyncSession = Depends(get_db)):
     user, token = await auth_service.authenticate(db, data.username, data.password)
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
-    # 审计日志（异步，不阻塞响应）
+    # 审计日志
     import asyncio
-    asyncio.create_task(audit_service.log(user.id, user.username, "login", "系统登录", {"ip": "127.0.0.1"}))
+    asyncio.create_task(audit_service.log(
+        user.id, user.username, "login", "系统登录",
+        detail=json.dumps({"ip": "127.0.0.1"}, ensure_ascii=False)
+    ))
     return APIResponse(data=TokenResponse(
         access_token=token, expires_in=3600,
         user=UserResponse.model_validate(user),
