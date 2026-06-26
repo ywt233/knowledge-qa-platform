@@ -36,8 +36,8 @@
                 </div>
               </div>
               <div v-if="m.role === 'assistant' && !m.streaming" class="flex gap-1 mt-1 ml-1">
-                <el-button size="small" text :type="m.feedback === 'like' ? 'primary' : ''" @click="sendFeedback(m, 'like')">👍</el-button>
-                <el-button size="small" text :type="m.feedback === 'dislike' ? 'danger' : ''" @click="sendFeedback(m, 'dislike')">👎</el-button>
+                <el-button size="small" text :type="m.feedback === 'like' ? 'primary' : ''" @click="sendFeedback(m, 'like')">有用</el-button>
+                <el-button size="small" text :type="m.feedback === 'dislike' ? 'danger' : ''" @click="sendFeedback(m, 'dislike')">无用</el-button>
               </div>
             </div>
           </div>
