@@ -42,7 +42,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '@/api'
@@ -53,19 +53,32 @@ const store = useKnowledgeBaseStore()
 const kb = ref<any>(null)
 const documents = ref<any[]>([])
 const loading = ref(false)
+let pollTimer: any = null
 
 onMounted(async () => {
   const id = Number(route.params.id)
   kb.value = await store.fetchDetail(id)
   await loadDocs()
 })
+onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
 
 async function loadDocs() {
-  loading.value = true
   try {
     const r = await api.get('/documents/', { params: { knowledge_base_id: kb.value.id, page_size: 100 } })
     documents.value = r.data.data.items
   } catch {} finally { loading.value = false }
+}
+
+function startPolling() {
+  let count = 0
+  if (pollTimer) clearInterval(pollTimer)
+  pollTimer = setInterval(async () => {
+    await loadDocs()
+    await store.fetchDetail(kb.value.id)
+    count++
+    const allDone = documents.value.every((d: any) => d.status === 'parsed' || d.status === 'failed')
+    if (allDone || count > 15) { clearInterval(pollTimer); pollTimer = null }
+  }, 2000)
 }
 
 async function uploadFile(options: any) {
@@ -73,7 +86,8 @@ async function uploadFile(options: any) {
     const fd = new FormData(); fd.append('file', options.file)
     fd.append('knowledge_base_id', String(kb.value.id))
     await api.post('/documents/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
-    ElMessage.success('上传成功，后台解析中'); loadDocs(); store.fetchDetail(kb.value.id)
+    ElMessage.success('上传成功，后台解析中')
+    startPolling()
   } catch (e: any) { ElMessage.error(e?.response?.data?.detail || '上传失败') }
 }
 
