@@ -26,7 +26,8 @@
             <div class="max-w-80%">
               <div class="bg-white px-4 py-2 rounded-xl shadow-sm">
                 <div v-if="m.content" class="markdown-body" v-html="md.render(m.content)" />
-                <span v-if="m.streaming" class="typing">|</span>
+                <span v-if="m.streaming && !m.content" class="text-gray-400">思考中...</span>
+                <span v-if="m.streaming && m.content" class="typing">|</span>
               </div>
               <div v-if="m.refs?.length" class="mt-2 p-2 bg-white rounded border text-xs">
                 <div class="font-bold text-gray-500 mb-1">引用来源</div>
@@ -42,7 +43,6 @@
             </div>
           </div>
         </div>
-        <div v-if="streaming && !streamText" class="flex justify-start"><el-avatar :size="32" :icon="ChatDotRound" class="mr-3" /><div class="bg-white px-4 py-2 rounded-xl">思考中<span class="dots">...</span></div></div>
       </div>
       <div class="p-4 bg-white border-t">
         <div class="flex gap-2 mb-2">
