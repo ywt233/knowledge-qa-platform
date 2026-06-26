@@ -1,7 +1,7 @@
 """文档管理 API"""
 import os, uuid
 from pathlib import Path
-from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, Query
+from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException, Query
 from sqlalchemy import select, func, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
@@ -17,7 +17,7 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @router.post("/upload")
-async def upload(file: UploadFile = File(...), knowledge_base_id: int = Query(None),
+async def upload(file: UploadFile = File(...), knowledge_base_id: int = Form(None),
                  db: AsyncSession = Depends(get_db), user: dict = Depends(require_auth)):
     ext = Path(file.filename).suffix.lower()
     if ext not in settings.ALLOWED_EXTENSIONS:
