@@ -19,9 +19,16 @@ router = APIRouter()
 async def get_stats(db: AsyncSession = Depends(get_db), _admin: dict = Depends(require_admin)):
     today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
 
-    # 文档统计
-    doc_total = (await db.execute(select(func.count(Document.id)))).scalar() or 0
-    doc_parsed = (await db.execute(select(func.count(Document.id)).where(Document.status == "parsed"))).scalar() or 0
+    # 文档统计（仅统计已关联知识库的文档）
+    from app.models.knowledge_base import KBDocument
+    doc_in_kb = (await db.execute(
+        select(func.count(func.distinct(KBDocument.document_id)))
+    )).scalar() or 0
+    doc_parsed = (await db.execute(
+        select(func.count(func.distinct(KBDocument.document_id)))
+        .join(Document, KBDocument.document_id == Document.id)
+        .where(Document.status == "parsed")
+    )).scalar() or 0
 
     # 用户统计
     user_total = (await db.execute(select(func.count(User.id)))).scalar() or 0
@@ -40,7 +47,7 @@ async def get_stats(db: AsyncSession = Depends(get_db), _admin: dict = Depends(r
     kb_total = (await db.execute(select(func.count(KnowledgeBase.id)))).scalar() or 0
 
     return APIResponse(data={
-        "documents": {"total": doc_total, "parsed": doc_parsed},
+        "documents": {"total": doc_in_kb, "parsed": doc_parsed},
         "users": {"total": user_total, "active_today": user_active},
         "queries": {"total": msg_total, "today": msg_today},
         "knowledge_bases": {"total": kb_total},
