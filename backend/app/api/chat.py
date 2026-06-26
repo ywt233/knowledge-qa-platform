@@ -43,7 +43,7 @@ async def send_msg(conv_id: int, body: dict, db: AsyncSession = Depends(get_db),
 
     # 保存用户消息 + 解析知识库
     kb_id = body.get("knowledge_base_id") or conv.kb_id
-    collection = "kb_default_知识库问答平台"
+    collection = "kb_default"
     if kb_id:
         from app.models.knowledge_base import KnowledgeBase
         kb = await db.get(KnowledgeBase, kb_id)

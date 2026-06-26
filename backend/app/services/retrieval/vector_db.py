@@ -24,8 +24,12 @@ class ChromaClient(VectorDBClient):
         )
 
     async def create_collection(self, name: str, dimension: int):
-        try: return self.client.create_collection(name=name)
-        except Exception: pass
+        try:
+            self.client.create_collection(name=name, metadata={"hnsw:space": "cosine"})
+        except Exception as e:
+            if "already exists" not in str(e).lower():
+                from loguru import logger
+                logger.warning(f"ChromaDB create_collection failed: {e}")
 
     async def add_vectors(self, collection: str, ids: list[str], vectors: list[list[float]], metadatas: list[dict]):
         col = self.client.get_collection(collection)

@@ -25,7 +25,7 @@ def parse_document(self, document_id: int, file_path: str, file_type: str):
 async def _run(document_id: int, file_path: str, file_type: str) -> dict:
     from app.services.retrieval.vector_db import vector_db
     from app.services.embedding.embedding import embedding_service
-    collection = f"kb_default_{settings.APP_NAME}"
+    collection = "kb_default"
     dim = embedding_service.dimension if embedding_service._model else 1024
     await vector_db.create_collection(collection, dim)
     return await document_pipeline.process(document_id, file_path, file_type, collection)

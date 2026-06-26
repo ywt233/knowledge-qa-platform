@@ -17,7 +17,7 @@ async def search(body: dict, db: AsyncSession = Depends(get_db), _user: dict = D
     if not query: raise HTTPException(400, detail="查询内容不能为空")
     top_k = min(body.get("top_k", 5), 50)
     kb_id = body.get("knowledge_base_id")
-    collection = "kb_default_知识库问答平台"
+    collection = "kb_default"
     if kb_id:
         from app.models.knowledge_base import KnowledgeBase
         kb = await db.get(KnowledgeBase, kb_id)
