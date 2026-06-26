@@ -100,14 +100,14 @@ function checkFile(file: File) {
 async function removeDoc(docId: number) {
   try {
     documents.value = documents.value.filter(d => d.id !== docId)
-    await api.delete(`/knowledge-bases/${kb.value.id}/documents/${docId}`)
+    const r = await api.delete(`/knowledge-bases/${kb.value.id}/documents/${docId}`)
+    // 用服务端返回的 ID 列表纠正本地数据
+    if (r.data.data?.doc_ids) {
+      documents.value = documents.value.filter(d => r.data.data.doc_ids.includes(d.id))
+    }
     ElMessage.success('已移除')
-    await loadDocs()
     await store.fetchDetail(kb.value.id)
-  } catch {
-    ElMessage.error('移除失败')
-    await loadDocs()
-  }
+  } catch { ElMessage.error('移除失败'); await loadDocs() }
 }
 
 function formatSize(b: number) { if (!b) return '0 B'; const i = Math.floor(Math.log(b) / Math.log(1024)); return (b / Math.pow(1024, i)).toFixed(1) + ' ' + ['B', 'KB', 'MB', 'GB'][i] }

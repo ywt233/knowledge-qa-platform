@@ -80,7 +80,10 @@ async def remove_doc(kb_id: int, document_id: int, db: AsyncSession = Depends(ge
     if kb is None: raise HTTPException(404, detail="知识库不存在或无权限")
     ok = await kb_service.remove_document(db, kb_id, document_id)
     if not ok: raise HTTPException(404, detail="文档不在该知识库中")
-    return APIResponse(message="已移除")
+    # 返回最新的 KB 文档列表
+    from sqlalchemy import select as s
+    docs_r = await db.execute(s(KBDocument.document_id).where(KBDocument.kb_id == kb_id))
+    return APIResponse(data={"doc_ids": [r[0] for r in docs_r.all()]}, message="已移除")
 
 
 def _kb_dict(kb: KnowledgeBase) -> dict:

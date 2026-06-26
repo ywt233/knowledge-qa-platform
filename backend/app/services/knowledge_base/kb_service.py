@@ -78,9 +78,10 @@ class KnowledgeBaseService:
         kd = r.scalar_one_or_none()
         if kd is None: return False
         await db.delete(kd)
+        await db.flush()
         kb = await db.get(KnowledgeBase, kb_id)
         if kb and kb.doc_count > 0: kb.doc_count -= 1
-        await db.commit()
+        await db.flush()
         return True
 
 
