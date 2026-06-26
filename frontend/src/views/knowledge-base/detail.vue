@@ -10,6 +10,7 @@
         <el-upload multiple :show-file-list="false" :http-request="uploadFile" :before-upload="checkFile">
           <el-button type="primary"><el-icon><Upload /></el-icon>上传文档</el-button>
         </el-upload>
+        <el-button @click="openAddDialog"><el-icon><Plus /></el-icon>添加已有文档</el-button>
       </div>
     </div>
 
@@ -38,6 +39,19 @@
         </el-table-column>
       </el-table>
     </el-card>
+
+    <el-dialog v-model="addDialogVisible" title="添加已有文档" width="650px">
+      <el-table :data="availableDocs" stripe @selection-change="onSelect" v-loading="loadingAll">
+        <el-table-column type="selection" width="50" />
+        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column prop="original_name" label="文件名" />
+        <el-table-column label="状态" width="90"><template #default="{row}"><el-tag :type="row.status==='parsed'?'success':'info'" size="small">{{ row.status }}</el-tag></template></el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="addDialogVisible = false">取消</el-button>
+        <el-button type="primary" :disabled="!selectedDocs.length" @click="addSelected">{{ selectedDocs.length ? `添加(${selectedDocs.length})` : '添加' }}</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -95,6 +109,30 @@ async function uploadFile(options: any) {
 function checkFile(file: File) {
   if (file.size > 100 * 1024 * 1024) { ElMessage.error('文件不能超过100MB'); return false }
   return true
+}
+
+const addDialogVisible = ref(false)
+const availableDocs = ref<any[]>([])
+const selectedDocs = ref<any[]>([])
+const loadingAll = ref(false)
+
+async function openAddDialog() {
+  addDialogVisible.value = true; loadingAll.value = true; selectedDocs.value = []
+  try {
+    const r = await api.get('/documents/', { params: { page_size: 100, _t: Date.now() } })
+    const currentIds = new Set(kb.value?.document_ids || [])
+    availableDocs.value = (r.data.data.items || []).filter((d: any) => !currentIds.has(d.id))
+  } catch {} finally { loadingAll.value = false }
+}
+
+function onSelect(val: any[]) { selectedDocs.value = val }
+
+async function addSelected() {
+  try {
+    const ids = selectedDocs.value.map((d: any) => d.id)
+    await api.post(`/knowledge-bases/${kb.value.id}/documents`, { document_ids: ids })
+    ElMessage.success('已添加'); addDialogVisible.value = false; await loadDocs(); await store.fetchDetail(kb.value.id)
+  } catch { ElMessage.error('添加失败') }
 }
 
 async function removeDoc(docId: number) {
