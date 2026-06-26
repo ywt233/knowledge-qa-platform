@@ -1,4 +1,5 @@
 """Reranker 精排服务"""
+from loguru import logger
 from FlagEmbedding import FlagReranker
 from app.core.config import settings
 
@@ -6,11 +7,18 @@ from app.core.config import settings
 class RerankerService:
     def __init__(self):
         self._model = None
+        self._available = False
 
     @property
     def model(self):
         if self._model is None:
-            self._model = FlagReranker(settings.RERANKER_MODEL, use_fp16=settings.RERANKER_DEVICE == "cuda")
+            try:
+                self._model = FlagReranker(settings.RERANKER_MODEL, use_fp16=settings.RERANKER_DEVICE == "cuda")
+                self._available = True
+                logger.info(f"Reranker loaded from {settings.RERANKER_MODEL}")
+            except Exception as e:
+                logger.warning(f"Reranker load failed: {e}")
+                self._available = False
         return self._model
 
     async def rerank(self, query: str, candidates: list[dict], top_k: int = 5) -> list[dict]:

@@ -25,12 +25,10 @@ class RAGAgent:
         logger.info(f"Retrieved {len(retrieved)} chunks")
 
         # Step 2: Reranker 精排（不可用时跳过）
-        try:
-            from app.services.reranker.reranker import reranker_service
-            if retrieved:
-                retrieved = await reranker_service.rerank(query=query, candidates=retrieved, top_k=5)
-        except Exception as e:
-            logger.warning(f"Reranker unavailable: {e}, using raw results")
+        from app.services.reranker.reranker import reranker_service
+        if retrieved and reranker_service._available:
+            retrieved = await reranker_service.rerank(query=query, candidates=retrieved, top_k=5)
+        else:
             retrieved = retrieved[:5]
 
         yield {"type": "retrieval", "data": {"took_ms": int((time.time() - t0) * 1000), "count": len(retrieved)}}
