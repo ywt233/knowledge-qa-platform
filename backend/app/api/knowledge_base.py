@@ -18,6 +18,8 @@ async def create(body: dict, db: AsyncSession = Depends(get_db), user: dict = De
     kb = await kb_service.create(db, name=body["name"].strip(), description=body.get("description", ""),
         embedding_model=body.get("embedding_model", "BAAI/bge-m3"), is_public=body.get("is_public", False),
         created_by=int(user["user_id"]))
+    import asyncio as _a; from app.services.audit import audit_service as _as
+    _a.create_task(_as.log(int(user["user_id"]), user.get("username"), "create_kb", kb.name))
     return APIResponse(code=201, data=_kb_dict(kb), message="知识库创建成功")
 
 
@@ -64,7 +66,10 @@ async def update_kb(kb_id: int, body: dict, db: AsyncSession = Depends(get_db), 
 async def delete_kb(kb_id: int, db: AsyncSession = Depends(get_db), user: dict = Depends(require_auth)):
     kb = await kb_service.get(db, kb_id, int(user["user_id"]), user.get("role") == "admin")
     if kb is None: raise HTTPException(404, detail="知识库不存在或无权限")
+    name = kb.name
     await kb_service.delete(db, kb_id)
+    import asyncio as _a; from app.services.audit import audit_service as _as
+    _a.create_task(_as.log(int(user["user_id"]), user.get("username"), "delete_kb", name))
     return APIResponse(message="知识库已删除")
 
 

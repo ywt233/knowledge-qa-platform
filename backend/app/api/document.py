@@ -49,6 +49,9 @@ async def upload(file: UploadFile = File(...), knowledge_base_id: int = Form(Non
         doc.error_message = "任务队列不可用，请检查 Redis 是否启动"
         await db.commit()
 
+    import asyncio as _a
+    from app.services.audit import audit_service as _as
+    _a.create_task(_as.log(int(user["user_id"]), user.get("username"), "upload", doc.original_name))
     return APIResponse(code=201, data={"id": doc.id, "original_name": doc.original_name, "file_type": doc.file_type,
                                         "file_size": doc.file_size, "status": doc.status,
                                         "created_at": doc.created_at.isoformat()}, message="上传成功，后台解析中")
@@ -100,4 +103,6 @@ async def delete_doc(document_id: int, db: AsyncSession = Depends(get_db), user:
     await db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == document_id))
     await db.execute(delete(KBDocument).where(KBDocument.document_id == document_id))
     await db.delete(doc); await db.commit()
+    import asyncio as _a; from app.services.audit import audit_service as _as
+    _a.create_task(_as.log(int(user["user_id"]), user.get("username"), "delete", doc.original_name))
     return APIResponse(message="删除成功")

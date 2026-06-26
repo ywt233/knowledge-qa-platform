@@ -50,6 +50,8 @@ async def send_msg(conv_id: int, body: dict, db: AsyncSession = Depends(get_db),
         if kb: collection = kb.collection_name; conv.kb_id = kb_id
 
     db.add(Message(conversation_id=conv_id, role="user", content=content)); await db.flush()
+    import asyncio as _a; from app.services.audit import audit_service as _as
+    _a.create_task(_as.log(int(user["user_id"]), user.get("username"), "query", content[:50]))
 
     # 获取历史
     hr = await db.execute(
