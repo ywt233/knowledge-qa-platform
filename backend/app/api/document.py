@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import require_auth
-from app.models.document import Document, DocStatus, DocumentChunk
+from app.models.document import Document, DocumentChunk
 from app.models.knowledge_base import KBDocument
 from app.schemas.common import APIResponse
 
@@ -41,7 +41,7 @@ async def upload(file: UploadFile = File(...), knowledge_base_id: int = Query(No
         from app.tasks.document import parse_document
         parse_document.delay(document_id=doc.id, file_path=str(fp), file_type=ext)
     except Exception:
-        doc.status = DocStatus.FAILED
+        doc.status = "failed"
         doc.error_message = "任务队列不可用，请检查 Redis 是否启动"
         await db.commit()
 

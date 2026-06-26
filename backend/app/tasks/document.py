@@ -5,7 +5,7 @@ from app.tasks.celery_app import celery_app
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.services.document_processing.pipeline import document_pipeline
-from app.models.document import Document, DocStatus, DocumentChunk
+from app.models.document import Document, DocumentChunk
 
 
 @celery_app.task(bind=True, name="parse_document", max_retries=2, default_retry_delay=60)
@@ -36,7 +36,7 @@ async def _update_db(document_id: int, result: dict):
         try:
             doc = await db.get(Document, document_id)
             if doc is None: return
-            doc.status = DocStatus(result["status"])
+            doc.status = result["status"]
             doc.chunk_count = result.get("chunk_count", 0)
             if result.get("error"): doc.error_message = result["error"]
             for i, vid in enumerate(result.get("vector_ids", [])):

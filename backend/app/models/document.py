@@ -24,7 +24,7 @@ class Document(Base):
     file_type: Mapped[str] = mapped_column(String(20), nullable=False)
     file_size: Mapped[int] = mapped_column(Integer, default=0)       # bytes
     file_path: Mapped[str] = mapped_column(String(500), nullable=False)  # MinIO 路径
-    status: Mapped[DocStatus] = mapped_column(SQLEnum(DocStatus), default=DocStatus.UPLOADED)
+    status: Mapped[str] = mapped_column(String(20), default="uploaded")
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
     error_message: Mapped[str] = mapped_column(Text, nullable=True)
     uploader_id: Mapped[int] = mapped_column(Integer, nullable=False)

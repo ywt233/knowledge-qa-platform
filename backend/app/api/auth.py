@@ -1,10 +1,13 @@
 """认证 API"""
 import json
+import asyncio
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.core.database import get_db
 from app.core.dependencies import require_auth
+from app.core.security import hash_password, create_access_token, verify_password
 from app.models.user import User
 from app.schemas.user import UserLogin, UserCreate, PasswordChange, UserResponse, TokenResponse
 from app.schemas.common import APIResponse
@@ -16,15 +19,23 @@ router = APIRouter()
 
 @router.post("/login")
 async def login(data: UserLogin, db: AsyncSession = Depends(get_db)):
-    user, token = await auth_service.authenticate(db, data.username, data.password)
-    if user is None:
+    user = (await db.execute(select(User).where(User.username == data.username))).scalar_one_or_none()
+
+    if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
-    # 审计日志
-    import asyncio
-    asyncio.create_task(audit_service.log(
-        user.id, user.username, "login", "系统登录",
-        detail=json.dumps({"ip": "127.0.0.1"}, ensure_ascii=False)
-    ))
+
+    if not verify_password(data.password, user.hashed_password):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
+
+    user.last_login = datetime.now(timezone.utc)
+    await db.flush(); await db.refresh(user)
+
+    token = create_access_token(str(user.id),
+        extra_claims={"username": user.username, "role": user.role})
+
+    asyncio.create_task(audit_service.log(user.id, user.username, "login", "系统登录",
+        detail=json.dumps({"ip": "127.0.0.1"}, ensure_ascii=False)))
+
     return APIResponse(data=TokenResponse(
         access_token=token, expires_in=3600,
         user=UserResponse.model_validate(user),
