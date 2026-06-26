@@ -13,7 +13,7 @@ class KnowledgeBaseService:
     async def create(self, db: AsyncSession, *, name: str, description: str,
                      embedding_model: str, is_public: bool, created_by: int) -> KnowledgeBase:
         collection_name = f"kb_{uuid.uuid4().hex[:12]}"
-        dim = embedding_service.dimension if embedding_service._model else 1024
+        dim = embedding_service.dimension
         await vector_db.create_collection(collection_name, dim)
 
         kb = KnowledgeBase(name=name, description=description,

@@ -60,9 +60,12 @@ class Settings(BaseSettings):
     LLM_LOCAL_MODEL: str = "qwen3-235b"               # 千问私有部署
     LLM_LOCAL_BASE_URL: str = "http://localhost:8001/v1"
 
-    # Embedding 模型
+    # Embedding 模型 — local | ollama
+    EMBEDDING_PROVIDER: str = "local"
     EMBEDDING_MODEL: str = "BAAI/bge-m3"
-    EMBEDDING_DEVICE: str = "cpu"                     # cpu | cuda
+    EMBEDDING_DEVICE: str = "cpu"
+    OLLAMA_EMBEDDING_MODEL: str = "qwen3-embedding:0.6b"
+    OLLAMA_BASE_URL: str = "http://localhost:11434"
 
     # Reranker 模型
     RERANKER_MODEL: str = "BAAI/bge-reranker-v2-m3"
