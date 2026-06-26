@@ -32,7 +32,12 @@ async def list_kb(db: AsyncSession = Depends(get_db), user: dict = Depends(requi
         )
     result = await db.execute(q.order_by(KnowledgeBase.created_at.desc()))
     kbs = result.scalars().all()
-    return APIResponse(data={"items": [_kb_dict(k) for k in kbs], "total": len(kbs)})
+    # 动态查每个KB的实际文档数
+    items = []
+    for k in kbs:
+        cnt = (await db.execute(select(func.count()).where(KBDocument.kb_id == k.id))).scalar() or 0
+        items.append({**_kb_dict(k), "doc_count": cnt})
+    return APIResponse(data={"items": items, "total": len(kbs)})
 
 
 @router.get("/{kb_id}")
@@ -43,7 +48,7 @@ async def get_kb(kb_id: int, db: AsyncSession = Depends(get_db), user: dict = De
         select(KBDocument).where(KBDocument.kb_id == kb_id).order_by(KBDocument.added_at.desc())
     )
     doc_ids = [r.document_id for r in docs_r.scalars().all()]
-    return APIResponse(data={**_kb_dict(kb), "document_ids": doc_ids})
+    return APIResponse(data={**_kb_dict(kb), "document_ids": doc_ids, "doc_count": len(doc_ids)})
 
 
 @router.put("/{kb_id}")
