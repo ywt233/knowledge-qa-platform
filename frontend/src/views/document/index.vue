@@ -1,10 +1,10 @@
 <template>
   <div class="p-6">
     <div class="flex-between mb-6">
-      <h2 class="text-xl font-bold">文档管理</h2>
-      <el-upload multiple :before-upload="handleUpload" :show-file-list="false" :http-request="uploadFile">
-        <el-button type="primary"><el-icon><Upload /></el-icon>上传文档</el-button>
-      </el-upload>
+      <div>
+        <h2 class="text-xl font-bold">文档归档</h2>
+        <p class="text-sm text-gray-400 mt-1">全局文档视图，上传请到知识库详情页操作</p>
+      </div>
     </div>
     <el-card class="mb-6">
       <el-form :inline="true" :model="filterForm">
@@ -24,17 +24,16 @@
     </el-card>
     <el-card>
       <el-table :data="documents" stripe v-loading="loading">
-        <el-table-column prop="id" label="ID" width="80" />
+        <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="original_name" label="文件名" min-width="200" />
         <el-table-column prop="file_type" label="类型" width="80" />
-        <el-table-column label="大小" width="100"><template #default="{ row }">{{ formatFileSize(row.file_size) }}</template></el-table-column>
-        <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="statusTag(row.status)">{{ statusLabel(row.status) }}</el-tag></template></el-table-column>
-        <el-table-column prop="chunk_count" label="切片" width="70" />
+        <el-table-column label="大小" width="90"><template #default="{ row }">{{ formatFileSize(row.file_size) }}</template></el-table-column>
+        <el-table-column label="状态" width="90"><template #default="{ row }"><el-tag :type="statusTag(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag></template></el-table-column>
+        <el-table-column prop="chunk_count" label="切片" width="60" />
         <el-table-column prop="created_at" label="上传时间" width="170" />
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="100">
           <template #default="{ row }">
-            <el-button size="small" @click="viewDetail(row.id)">详情</el-button>
-            <el-popconfirm title="确定删除？" @confirm="deleteDoc(row.id)"><template #reference><el-button size="small" type="danger">删除</el-button></template></el-popconfirm>
+            <el-popconfirm title="确定删除？" @confirm="deleteDoc(row.id)"><template #reference><el-button size="small" type="danger" text>删除</el-button></template></el-popconfirm>
           </template>
         </el-table-column>
       </el-table>
@@ -66,35 +65,15 @@ async function load() {
   } catch {} finally { loading.value = false }
 }
 
-async function uploadFile(options: any) {
-  try {
-    const fd = new FormData(); fd.append('file', options.file)
-    await api.post('/documents/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
-    ElMessage.success('上传成功，后台解析中'); load()
-  } catch (e: any) { ElMessage.error(e?.response?.data?.detail || '上传失败') }
-}
-
-function handleUpload(file: File) {
-  const maxSize = 100 * 1024 * 1024
-  if (file.size > maxSize) { ElMessage.error('文件不能超过100MB'); return false }
-  return true
-}
-
 function search() { page.value = 1; load() }
 function resetFilter() { filterForm.value = { keyword: '', status: '', file_type: '' }; page.value = 1; load() }
-function viewDetail(id: number) { ElMessage.info(`文档ID: ${id}`) }
 
 async function deleteDoc(id: number) {
-  try { await api.delete(`/documents/${id}`); ElMessage.success('删除成功'); load() }
+  try { await api.delete(`/documents/${id}`); ElMessage.success('已删除'); load() }
   catch (e: any) { ElMessage.error(e?.response?.data?.detail || '删除失败') }
 }
 
-function formatFileSize(bytes: number): string {
-  if (!bytes) return '0 B'
-  const i = Math.floor(Math.log(bytes) / Math.log(1024))
-  return (bytes / Math.pow(1024, i)).toFixed(1) + ' ' + ['B', 'KB', 'MB', 'GB'][i]
-}
-
+function formatFileSize(bytes: number): string { if (!bytes) return '0 B'; const i = Math.floor(Math.log(bytes) / Math.log(1024)); return (bytes / Math.pow(1024, i)).toFixed(1) + ' ' + ['B', 'KB', 'MB', 'GB'][i] }
 function statusTag(s: string) { return { parsed: 'success', parsing: 'warning', failed: 'danger', uploaded: 'info' }[s] || 'info' }
 function statusLabel(s: string) { return { uploaded: '已上传', parsing: '解析中', parsed: '已解析', failed: '失败' }[s] || s }
 </script>
