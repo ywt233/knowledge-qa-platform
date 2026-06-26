@@ -63,7 +63,7 @@ class KnowledgeBaseService:
                 skipped += 1
                 continue
             doc = await db.get(Document, doc_id)
-            if doc is None or doc.status.value != "parsed":
+            if doc is None or doc.status != "parsed":
                 continue
             db.add(KBDocument(kb_id=kb_id, document_id=doc_id))
             added += 1

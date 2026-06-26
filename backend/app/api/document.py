@@ -46,7 +46,7 @@ async def upload(file: UploadFile = File(...), knowledge_base_id: int = Query(No
         await db.commit()
 
     return APIResponse(code=201, data={"id": doc.id, "original_name": doc.original_name, "file_type": doc.file_type,
-                                        "file_size": doc.file_size, "status": doc.status.value,
+                                        "file_size": doc.file_size, "status": doc.status,
                                         "created_at": doc.created_at.isoformat()}, message="上传成功，后台解析中")
 
 
@@ -62,7 +62,7 @@ async def list_docs(page: int = Query(1, ge=1), page_size: int = Query(20, ge=1,
     total = (await db.execute(select(func.count()).select_from(q.subquery()))).scalar()
     result = await db.execute(q.order_by(Document.created_at.desc()).offset((page - 1) * page_size).limit(page_size))
     items = [{"id": d.id, "original_name": d.original_name, "file_type": d.file_type, "file_size": d.file_size,
-              "status": d.status.value, "chunk_count": d.chunk_count, "created_at": d.created_at.isoformat()}
+              "status": d.status, "chunk_count": d.chunk_count, "created_at": d.created_at.isoformat()}
              for d in result.scalars().all()]
     return APIResponse(data={"items": items, "total": total, "page": page, "page_size": page_size})
 
@@ -74,7 +74,7 @@ async def get_doc(document_id: int, db: AsyncSession = Depends(get_db), user: di
     chunk_r = await db.execute(select(DocumentChunk).where(DocumentChunk.document_id == document_id).limit(10))
     kb_r = await db.execute(select(KBDocument.kb_id).where(KBDocument.document_id == document_id))
     return APIResponse(data={"id": doc.id, "original_name": doc.original_name, "filename": doc.filename,
-                              "file_type": doc.file_type, "file_size": doc.file_size, "status": doc.status.value,
+                              "file_type": doc.file_type, "file_size": doc.file_size, "status": doc.status,
                               "chunk_count": doc.chunk_count, "error_message": doc.error_message,
                               "kb_ids": [r[0] for r in kb_r.all()],
                               "chunks": [{"chunk_index": c.chunk_index, "vector_id": c.vector_id} for c in chunk_r.scalars().all()],
