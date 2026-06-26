@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     LLM_LOCAL_MODEL: str = "qwen3-235b"               # 千问私有部署
     LLM_LOCAL_BASE_URL: str = "http://localhost:8001/v1"
 
+    # HuggingFace 缓存目录
+    HF_HOME: str = "e:/hf_model"
+
     # Embedding 模型 — local | ollama
     EMBEDDING_PROVIDER: str = "local"
     EMBEDDING_MODEL: str = "BAAI/bge-m3"
@@ -109,3 +112,7 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+# 将 HF_HOME 注入系统环境变量，sentence-transformers / FlagEmbedding 会读取
+import os
+os.environ["HF_HOME"] = settings.HF_HOME
