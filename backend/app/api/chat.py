@@ -51,28 +51,11 @@ async def send_msg(conv_id: int, body: dict, db: AsyncSession = Depends(get_db),
 
     db.add(Message(conversation_id=conv_id, role="user", content=content)); await db.flush()
 
-    # 获取历史 + 超长自动压缩
-    total_msgs = conv.message_count or 0
-    if total_msgs > 20:  # > 10轮，压缩早期消息
-        hr = await db.execute(
-            select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at.desc()).limit(4)
-        )
-        history = list(reversed(hr.scalars().all()))
-        # 用 LLM 摘要早期对话
-        early = await db.execute(
-            select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at).limit(total_msgs - 4)
-        )
-        early_msgs = early.scalars().all()
-        if early_msgs:
-            summary = await _compress_history(early_msgs)
-            history = [{"role": "system", "content": f"[对话历史摘要] {summary}"}] + [
-                {"role": m.role, "content": m.content} for m in history
-            ]
-    else:
-        hr = await db.execute(
-            select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at.desc()).limit(6)
-        )
-        history = [{"role": m.role, "content": m.content} for m in reversed(hr.scalars().all())]
+    # 获取历史
+    hr = await db.execute(
+        select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at.desc()).limit(6)
+    )
+    history = [{"role": m.role, "content": m.content} for m in reversed(hr.scalars().all())]
 
     async def gen():
         full = ""; refs = []
@@ -121,17 +104,6 @@ async def delete_conv(conv_id: int, db: AsyncSession = Depends(get_db), user: di
 
 def _sse(t: str, d) -> str:
     return f"data: {json.dumps({'type': t, 'data': d}, ensure_ascii=False)}\n\n"
-
-
-async def _compress_history(messages: list[Message]) -> str:
-    """用 LLM 将早期对话压缩为摘要"""
-    from app.services.llm.llm_gateway import llm_gateway
-    text = "\n".join([f"{'用户' if m.role == 'user' else '助手'}: {m.content[:200]}" for m in messages])
-    prompt = [{"role": "user", "content": f"请用一段话（不超过100字）概括以下对话的关键信息：\n\n{text}"}]
-    result = ""
-    async for chunk in llm_gateway.chat(prompt, provider="deepseek", temperature=0.2, max_tokens=150):
-        result += chunk
-    return result.strip()
 
 
 @router.post("/{conv_id}/messages/{msg_id}/feedback")

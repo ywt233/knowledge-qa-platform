@@ -99,7 +99,7 @@ function checkFile(file: File) {
 async function removeDoc(docId: number) {
   try {
     await api.delete(`/knowledge-bases/${kb.value.id}/documents/${docId}`)
-    ElMessage.success('已移除'); loadDocs(); store.fetchDetail(kb.value.id)
+    ElMessage.success('已移除'); await loadDocs(); await store.fetchDetail(kb.value.id)
   } catch { ElMessage.error('移除失败') }
 }
 

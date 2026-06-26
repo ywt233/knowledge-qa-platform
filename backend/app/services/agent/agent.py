@@ -1,6 +1,7 @@
 """RAG Agent — 混合检索 + Reranker + LLM 生成"""
 import time
 from datetime import datetime
+from app.core.config import settings
 from app.services.retrieval.hybrid_search import hybrid_search
 from app.services.reranker.reranker import reranker_service
 from app.services.llm.llm_gateway import llm_gateway
@@ -32,6 +33,9 @@ class RAGAgent:
         if history: msgs.extend(history[-6:])
         msgs.append({"role": "user", "content": query})
         # Step 4: LLM 流式生成
+        if not settings.LLM_DEFAULT_API_KEY:
+            yield {"type": "content", "data": "[系统提示] LLM API Key 未配置，请在环境变量中设置 DEEP_SEEK_API_KEY"}
+            return
         async for chunk in llm_gateway.chat(msgs, provider="deepseek", temperature=0.3, max_tokens=2000):
             yield {"type": "content", "data": chunk}
         # Step 5: 引用溯源
