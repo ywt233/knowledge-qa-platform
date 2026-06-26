@@ -33,13 +33,17 @@ async def upload(file: UploadFile = File(...), knowledge_base_id: int = Form(Non
                    file_size=len(content), file_path=str(fp), uploader_id=int(user["user_id"]))
     db.add(doc); await db.flush(); await db.refresh(doc)
 
+    collection = "kb_default"
     if knowledge_base_id:
         db.add(KBDocument(kb_id=knowledge_base_id, document_id=doc.id))
+        from app.models.knowledge_base import KnowledgeBase
+        kb = await db.get(KnowledgeBase, knowledge_base_id)
+        if kb: collection = kb.collection_name
     await db.commit()
 
     try:
         from app.tasks.document import parse_document
-        parse_document.delay(document_id=doc.id, file_path=str(fp), file_type=ext, document_name=doc.original_name)
+        parse_document.delay(document_id=doc.id, file_path=str(fp), file_type=ext, document_name=doc.original_name, collection=collection)
     except Exception:
         doc.status = "failed"
         doc.error_message = "任务队列不可用，请检查 Redis 是否启动"
