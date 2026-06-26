@@ -99,9 +99,15 @@ function checkFile(file: File) {
 
 async function removeDoc(docId: number) {
   try {
+    documents.value = documents.value.filter(d => d.id !== docId)
     await api.delete(`/knowledge-bases/${kb.value.id}/documents/${docId}`)
-    ElMessage.success('已移除'); await loadDocs(); await store.fetchDetail(kb.value.id)
-  } catch { ElMessage.error('移除失败') }
+    ElMessage.success('已移除')
+    await loadDocs()
+    await store.fetchDetail(kb.value.id)
+  } catch {
+    ElMessage.error('移除失败')
+    await loadDocs()
+  }
 }
 
 function formatSize(b: number) { if (!b) return '0 B'; const i = Math.floor(Math.log(b) / Math.log(1024)); return (b / Math.pow(1024, i)).toFixed(1) + ' ' + ['B', 'KB', 'MB', 'GB'][i] }
