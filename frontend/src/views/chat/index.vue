@@ -85,7 +85,10 @@ async function loadConvs() {
   if (convSearch.value) params.keyword = convSearch.value
   const r = await api.get('/chat/', { params }); convs.value = r.data.data.items || []
 }
-async function newChat() { const r = await api.post('/chat/'); convs.value.unshift(r.data.data); selectConv(r.data.data.id) }
+async function newChat() {
+  const r = await api.post('/chat/'); convs.value.unshift(r.data.data)
+  curId.value = r.data.data.id; msgs.value = []; streamText.value = ''
+}
 
 async function selectConv(id: number) {
   curId.value = id; streamText.value = ''

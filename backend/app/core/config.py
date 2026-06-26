@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
     # LLM 配置
-    LLM_DEFAULT_MODEL: str = "deepseek-chat"          # DeepSeek-V3
+    LLM_DEFAULT_MODEL: str = "deepseek-v4-flash"          # DeepSeek-V3
     LLM_DEFAULT_API_KEY: str = Field(default="", validation_alias="DEEP_SEEK_API_KEY")
     LLM_DEFAULT_BASE_URL: str = "https://api.deepseek.com"
 
