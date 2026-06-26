@@ -36,12 +36,8 @@
                 </div>
               </div>
               <div v-if="m.role === 'assistant' && !m.streaming" class="flex gap-1 mt-1 ml-1">
-                <el-button size="small" text :type="m.feedback === 'like' ? 'primary' : ''" @click="sendFeedback(m, 'like')">
-                  <el-icon><ThumbsUp /></el-icon>
-                </el-button>
-                <el-button size="small" text :type="m.feedback === 'dislike' ? 'danger' : ''" @click="sendFeedback(m, 'dislike')">
-                  <el-icon><ThumbsDown /></el-icon>
-                </el-button>
+                <el-button size="small" text :type="m.feedback === 'like' ? 'primary' : ''" @click="sendFeedback(m, 'like')">👍</el-button>
+                <el-button size="small" text :type="m.feedback === 'dislike' ? 'danger' : ''" @click="sendFeedback(m, 'dislike')">👎</el-button>
               </div>
             </div>
           </div>
@@ -67,7 +63,7 @@
 <script setup lang="ts">
 import { ref, nextTick, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { UserFilled, ChatDotRound, ThumbsUp, ThumbsDown, Search } from '@element-plus/icons-vue'
+import { UserFilled, ChatDotRound, Search } from '@element-plus/icons-vue'
 import MarkdownIt from 'markdown-it'
 import 'highlight.js/styles/github.css'
 import { api } from '@/api'
