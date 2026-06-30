@@ -26,6 +26,7 @@
     <el-card>
       <template #header><span class="font-bold">文档列表</span></template>
       <el-table :data="documents" stripe v-loading="loading">
+        <template v-if="loading" #empty><el-skeleton :rows="5" animated /></template>
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="original_name" label="文件名" min-width="200" />
         <el-table-column prop="file_type" label="类型" width="80" />

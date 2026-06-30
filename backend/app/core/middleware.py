@@ -8,6 +8,7 @@ from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 from loguru import logger
+from app.core.config import settings
 
 
 class RequestLogMiddleware(BaseHTTPMiddleware):
@@ -45,7 +46,7 @@ class ExceptionHandlerMiddleware(BaseHTTPMiddleware):
                 status_code=500,
                 content={
                     "code": 500,
-                    "message": "服务器内部错误",
-                    "detail": str(e) if __debug__ else None,
+                    "message": "服务器内部错误，请稍后重试",
+                    "detail": str(e) if settings.DEBUG else None,
                 },
             )
