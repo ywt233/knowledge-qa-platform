@@ -53,9 +53,11 @@ async def send_msg(conv_id: int, body: dict, db: AsyncSession = Depends(get_db),
     import asyncio as _a; from app.services.audit import audit_service as _as
     _a.create_task(_as.log(int(user["user_id"]), user.get("username"), "query", content[:50]))
 
-    # 获取历史
+    # 获取历史（>10轮时只保留最近3轮控制上下文窗口）
+    total = conv.message_count or 0
+    limit = 6 if total <= 20 else 4
     hr = await db.execute(
-        select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at.desc()).limit(6)
+        select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at.desc()).limit(limit)
     )
     history = [{"role": m.role, "content": m.content} for m in reversed(hr.scalars().all())]
 

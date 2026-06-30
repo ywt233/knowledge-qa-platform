@@ -106,3 +106,18 @@ async def delete_doc(document_id: int, db: AsyncSession = Depends(get_db), user:
     import asyncio as _a; from app.services.audit import audit_service as _as
     _a.create_task(_as.log(int(user["user_id"]), user.get("username"), "delete", doc.original_name))
     return APIResponse(message="删除成功")
+
+
+@router.post("/{document_id}/reparse")
+async def reparse_doc(document_id: int, db: AsyncSession = Depends(get_db), user: dict = Depends(require_auth)):
+    doc = await db.get(Document, document_id)
+    if doc is None: raise HTTPException(404, detail="文档不存在")
+    try:
+        from app.tasks.document import parse_document
+        doc.status = "parsing"; doc.chunk_count = 0
+        await db.commit()
+        parse_document.delay(document_id=doc.id, file_path=doc.file_path, file_type=doc.file_type, document_name=doc.original_name)
+    except Exception:
+        doc.status = "failed"; doc.error_message = "任务队列不可用"
+        await db.commit()
+    return APIResponse(message="已提交重解析任务")

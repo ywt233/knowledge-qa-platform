@@ -7,12 +7,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.core.database import get_db
 from app.core.dependencies import require_auth
+from app.core.config import settings
 from app.core.security import hash_password, create_access_token, verify_password
 from app.models.user import User
 from app.schemas.user import UserLogin, UserCreate, PasswordChange, UserResponse, TokenResponse
 from app.schemas.common import APIResponse
 from app.services.user.auth_service import auth_service
 from app.services.audit import audit_service
+import redis as _redis
+_lock_redis = _redis.Redis(host=settings.REDIS_HOST, port=settings.REDIS_PORT, decode_responses=True)
 
 router = APIRouter()
 
@@ -25,11 +28,16 @@ async def login(data: UserLogin, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
 
     if not verify_password(data.password, user.hashed_password):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
+        key = f"login_fail:{data.username}"
+        fails = _lock_redis.incr(key); _lock_redis.expire(key, 900)
+        if fails >= 5:
+            raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=f"登录失败{fails}次，账号已锁定15分钟")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=f"用户名或密码错误（{fails}/5）")
 
     user.last_login = datetime.now(timezone.utc)
     await db.flush(); await db.refresh(user)
 
+    _lock_redis.delete(f"login_fail:{data.username}")
     token = create_access_token(str(user.id),
         extra_claims={"username": user.username, "role": user.role})
 

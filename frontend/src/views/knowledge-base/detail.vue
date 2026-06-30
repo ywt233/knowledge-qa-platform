@@ -35,7 +35,8 @@
         <el-table-column label="操作" width="160">
           <template #default="{row}">
             <el-popconfirm title="从此KB移除？" @confirm="removeDoc(row.id)"><template #reference><el-button size="small" type="warning" text>移除</el-button></template></el-popconfirm>
-            <el-popconfirm title="彻底删除文档？向量数据也将清除" @confirm="deleteDoc(row.id)"><template #reference><el-button size="small" type="danger" text>删除</el-button></template></el-popconfirm>
+            <el-popconfirm title="彻底删除？" @confirm="deleteDoc(row.id)"><template #reference><el-button size="small" type="danger" text>删除</el-button></template></el-popconfirm>
+            <el-button size="small" text @click="reparseDoc(row.id)">重解析</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -137,6 +138,13 @@ async function addSelected() {
     else ElMessage.success(`已添加 ${added} 个`)
     addDialogVisible.value = false; await loadDocs(); await store.fetchDetail(kb.value.id)
   } catch { ElMessage.error('添加失败') }
+}
+
+async function reparseDoc(docId: number) {
+  try {
+    await api.post(`/documents/${docId}/reparse`)
+    ElMessage.success('已提交重解析'); startPolling()
+  } catch { ElMessage.error('重解析失败') }
 }
 
 async function deleteDoc(docId: number) {
