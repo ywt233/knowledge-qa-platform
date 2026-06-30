@@ -41,8 +41,7 @@ async def login(data: UserLogin, db: AsyncSession = Depends(get_db)):
     token = create_access_token(str(user.id),
         extra_claims={"username": user.username, "role": user.role})
 
-    asyncio.create_task(audit_service.log(user.id, user.username, "login", "系统登录",
-        detail=json.dumps({"ip": "127.0.0.1"}, ensure_ascii=False)))
+    asyncio.create_task(audit_service.log(user.id, user.username, "login", "系统登录"))
 
     return APIResponse(data=TokenResponse(
         access_token=token, expires_in=3600,

@@ -18,6 +18,10 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
         request.state.request_id = request_id
 
         start = time.time()
+        # 获取客户端真实 IP
+        forwarded = request.headers.get("X-Forwarded-For")
+        request.state.client_ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
+
         response = await call_next(request)
         elapsed = (time.time() - start) * 1000
 
